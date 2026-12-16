@@ -91,7 +91,8 @@ input,select{background:#12060f;border:2px solid var(--line);border-radius:14px;
 #stageBar{position:absolute;left:0;bottom:0;height:6px;background:var(--acc2);z-index:6;width:0}
 #idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:40px;background:radial-gradient(90% 70% at 50% 30%,#4a1430,#0a0408 75%);z-index:4}
 #idle h2{font-size:clamp(28px,4vw,56px);font-weight:800;margin-bottom:12px}
-#idle .q{width:min(36vh,320px);margin:24px auto 14px}
+#idle .q{width:min(32vh,320px);margin:20px auto 12px}
+#idle .q:has(~#board:not(:empty)),#idle:has(#board:not(:empty)) .q{width:min(26vh,280px)}
 #idle .big{font:800 clamp(28px,4vw,48px) Unbounded,sans-serif;letter-spacing:.08em;color:var(--acc2)}
 #board{margin-top:18px;display:grid;gap:6px;justify-items:center}
 .card.out{display:grid;gap:14px;justify-items:center;text-align:center;max-width:520px;padding:32px}
@@ -135,7 +136,7 @@ body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary
     <div id="idle">
       <div>
         <h2>Send your reels</h2>
-        <p class="mute">Scan with your phone camera, then paste or share links from Instagram, TikTok or YouTube.</p>
+        <p class="mute">Scan with your phone camera, then send reels with the Share button in Instagram, TikTok or YouTube.</p>
         <div class="q" id="qrBig"></div>
         <div class="big" id="codeBig"></div>
         <div id="board"></div>

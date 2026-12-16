@@ -1,111 +1,54 @@
-# HaveYouSeenThis
+<h1 align="center">HaveYouSeenThis</h1>
 
-Friends send the reels they saved. The TV plays them in shuffled rounds, one reel per person per round.
+<p align="center"><b>Everyone's saved reels on one big screen, and everyone gets a turn.</b></p>
 
-```
-site/      the web app (Cloudflare Pages serves this folder)
-android/   two small Android apps that open the web app
-  tv/      Android TV / Google TV app: the big screen
-  phone/   phone app: Share-menu entry, QR scanner, one-tap paste
-.github/   builds both apps on GitHub, for free
-```
+<p align="center"><img src="docs/hero.png" alt="The TV screen with a QR code to join, and a phone showing the Share instructions and a 'Sent!' screen" width="100%"></p>
 
-Both apps are thin shells around the website, so a change to `site/` reaches them right away
-without reinstalling.
+When friends get together, the phones come out: *"have you seen this?"* Everyone crowds around a
+small screen, and the person with the most saved reels takes over the night.
 
----
+HaveYouSeenThis puts the reels on the TV and takes turns for you.
 
-## 1. Put the code on GitHub
+## How it works
 
-Create a **public** repository and push this folder to it. GitHub Desktop or `git` both work.
-The repo needs to be public so the TV can download the app from a plain link.
+1. **Open HaveYouSeenThis on the TV.** A QR code and a 4-letter room code appear.
+2. **Friends scan it once.** No accounts and no sign-up, just a name.
+3. **Send reels with the Share button.** In Instagram, tap ➤ ▸ Share ▸ HaveYouSeenThis. No copying links.
+4. **The TV plays them in fair rounds.** Each round has one reel from everyone who has one waiting, in shuffled order.
 
-> The website's upload page can skip the hidden `.github` folder. If you upload through the website,
-> check that `.github/workflows/build-apps.yml` arrived.
+## Features
 
-## 2. Host the website on Cloudflare Pages
+- **Fair by design.** Ten saved reels don't buy you extra turns: everyone with a reel waiting gets one per round.
+- **Share-button sending.** A quick "Sent!" confirms it, then you're back in Instagram.
+- **Instagram Reels, TikTok and YouTube Shorts.** Videos play as soon as they come up, and the next one starts on its own.
+- **Reactions.** 😂 🔥 😮 💀 ❤️ from the phones float up on the TV, and the most-reacted reels make the night's leaderboard.
+- **Skip from any phone.** Or keep that to the host, with one switch.
+- **Duplicates caught.** "Already sent by Maria."
+- **No server to run.** Phones talk directly to the TV, and videos stream straight from the platforms.
+- **Picks up where it left off.** Reload the TV and the room, queue and players come back.
 
-Cloudflare dashboard ▸ **Workers & Pages** ▸ **Create** ▸ **Pages** ▸ **Connect to Git** ▸ pick the repo.
+## Apps
 
-- Build command: *(leave empty)*
-- Build output directory: `site`
+| | |
+|---|---|
+| **Android TV / Google TV** | The big screen. Starts a room on launch, works with the remote, and starts Instagram reels by itself. |
+| **Android phone** | Adds HaveYouSeenThis to the Share menu, scans the TV's QR code, and shows your queue, reactions and skip. |
+| **Any browser** | No install needed. A laptop connected to the TV can host, and phones can join from the camera's QR scan. On Android, *Install app* adds it to the Share menu. |
 
-You get an address like `https://haveyouseenthis.pages.dev` (the name depends on what you choose).
-Every push redeploys the site.
+**Download:** the latest Android builds are under [Releases](https://github.com/boyan-g/HaveYouSeenThis/releases/latest).
 
-## 3. Build the apps
+## Under the hood
 
-1. In the GitHub repo, go to **Settings ▸ Secrets and variables ▸ Actions ▸ Variables** and add
-   `HYST_SITE_URL` = your Pages address. This is optional: without it, the apps ask for the
-   address on first launch.
-2. **Actions ▸ Build Android apps ▸ Run workflow.** It takes about 5 minutes.
-3. The APKs appear under **Releases ▸ latest**, at fixed links:
-   - `https://github.com/<you>/<repo>/releases/download/latest/HaveYouSeenThis-TV.apk`
-   - `https://github.com/<you>/<repo>/releases/download/latest/HaveYouSeenThis-Phone.apk`
+A static web app (`site/`) that runs entirely in the browser. Devices connect peer to peer over
+WebRTC ([PeerJS](https://peerjs.com)), so there's no backend and no database. The Android apps
+(`android/`) are small native shells around the website. They add autoplay with sound, the remote
+controls, the Share-menu entry and the QR scanner.
 
-The workflow runs again by itself whenever you change something in `android/`.
+Hosting, building and installing: **[docs/SETUP.md](docs/SETUP.md)**.
 
-## 4. Install
+## Status
 
-**Phone:** open the Phone APK link in Chrome, download it, then tap it and allow
-"Install unknown apps" for Chrome when asked.
+Early version. Ideas and bug reports are welcome in [Issues](https://github.com/boyan-g/HaveYouSeenThis/issues).
 
-**TV (Google TV / Android TV):**
-1. Install **Downloader** (by AFTVnews) from the TV's Play Store.
-2. Turn on developer options: Settings ▸ System ▸ About ▸ press OK on *Android TV OS build* 7 times.
-3. Settings ▸ Apps ▸ Security & restrictions ▸ Unknown sources ▸ turn on **Downloader**.
-4. In Downloader, type the TV APK link and install.
-
-HaveYouSeenThis then shows up among the TV's apps.
-
-Later builds install over the old ones, because the apps are signed with the fixed key in
-`android/debug.keystore`. That key is the standard, public Android debug key: fine for you and
-friends, but get a proper key before any Play Store release.
-
----
-
-## Using it
-
-**TV app:** opens straight into a room with a QR code.
-- Remote **▶ right**: next reel
-- **OK**: pause or resume the timer
-- **▲ ▼**: move through the side menu (settings, end room)
-- **Menu**: change the website address
-- **Back twice**: close the app
-
-For Instagram reels, the TV app taps the player for you (Instagram's player won't start by itself).
-
-**Phone app:** there's no copying or pasting links. To send a reel:
-- In Instagram, tap **➤ ▸ Share ▸ HaveYouSeenThis**. TikTok and YouTube work the same way.
-- A "Sent!" screen appears, then you're back in Instagram.
-- The first time, the app opens a QR scanner: point it at the TV and type your name. After that,
-  sharing goes straight to that room (for 12 hours).
-- Tip: long-press HaveYouSeenThis in the Share menu and pin it, so it's always first.
-
-**No app?** Friends scan the QR code with their camera and get the website. On Android Chrome it
-offers **Install app**, which also adds HaveYouSeenThis to the Share menu (no APK needed). Without
-installing, they can paste links as a fallback. Any laptop browser can
-also be the big screen. Open the site and choose *Start a room*, or add `?tv=1` to the address to
-jump straight into a room.
-
-| Platform | Website on a laptop | TV app |
-|---|---|---|
-| YouTube Shorts | autoplays, moves on when it ends | same, with sound |
-| TikTok | autoplays, moves on when it ends | same |
-| Instagram | click to play; timer moves on (45 s, adjustable) | tapped automatically; timer moves on |
-
-## How the connection works
-
-Phones and the TV talk directly over WebRTC. The free public PeerJS server only introduces them,
-and video streams straight from Instagram, TikTok or YouTube. Cloudflare only serves about 215 KB
-of files. To run your own introduction server, run `npx peerjs --port 9000` somewhere and add this
-before `app.js` in `site/index.html`:
-
-```html
-<script>window.HYST_PEER = { host: 'your-peer-server.example', port: 443, secure: true };</script>
-```
-
-## Working on the apps locally (optional)
-
-Open the `android/` folder in Android Studio and run `tv` on a TV emulator or `phone` on a phone.
-The default website address is `hystSiteUrl` in `android/gradle.properties`.
+<sub>HaveYouSeenThis plays public posts through each platform's own embedded player. It isn't
+affiliated with Instagram, TikTok or YouTube.</sub>
