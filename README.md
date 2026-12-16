@@ -75,13 +75,16 @@ friends, but get a proper key before any Play Store release.
 
 For Instagram reels, the TV app taps the player for you (Instagram's player won't start by itself).
 
-**Phone app:**
-- **Scan the TV's QR code**, or type the 4-letter code.
-- In Instagram, TikTok or YouTube, tap **Share ▸ HaveYouSeenThis**. The reel goes to your room and
-  you're sent back to the app you came from.
-- **Paste from clipboard** works with one tap.
+**Phone app:** there's no copying or pasting links. To send a reel:
+- In Instagram, tap **➤ ▸ Share ▸ HaveYouSeenThis**. TikTok and YouTube work the same way.
+- A "Sent!" screen appears, then you're back in Instagram.
+- The first time, the app opens a QR scanner: point it at the TV and type your name. After that,
+  sharing goes straight to that room (for 12 hours).
+- Tip: long-press HaveYouSeenThis in the Share menu and pin it, so it's always first.
 
-**No app?** Friends scan the QR code with their camera and use the website. Any laptop browser can
+**No app?** Friends scan the QR code with their camera and get the website. On Android Chrome it
+offers **Install app**, which also adds HaveYouSeenThis to the Share menu (no APK needed). Without
+installing, they can paste links as a fallback. Any laptop browser can
 also be the big screen. Open the site and choose *Start a room*, or add `?tv=1` to the address to
 jump straight into a room.
 

@@ -197,6 +197,17 @@ body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary
 .tag.playing{background:var(--acc2);color:#2a1222}.tag.played{background:transparent;color:var(--mute)}.tag.sending{background:transparent;color:var(--acc2)}
 #nameForm{background:var(--panel);border-radius:22px;padding:20px;display:grid;gap:12px}
 #install{background:var(--panel);border-radius:18px;padding:14px 16px;display:grid;gap:10px}
+#shareCard{background:var(--acc);color:#fff;border-radius:22px;padding:18px 18px 16px}
+#shareCard h2{font-size:22px;margin-bottom:10px}
+#shareCard ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:s}
+#shareCard li{display:flex;gap:10px;align-items:center;font-weight:500}
+#shareCard li::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:#1b0b16;display:grid;place-items:center;font-weight:700;font-size:14px}
+#shareCard small{display:block;margin-top:12px;opacity:.9}
+#sendOverlay{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;text-align:center;padding:32px}
+#sendOverlay .big{font:800 34px/1.1 Unbounded,Inter,sans-serif;margin:14px 0 10px}
+#sendOverlay .tick{width:84px;height:84px;border-radius:50%;background:var(--acc);display:grid;place-items:center;margin:0 auto;font-size:44px;color:#fff}
+#sendOverlay.wait .tick{background:var(--panel);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(.88)}}
 </style>
 <section id="phone" class="hidden">
   <header>
@@ -209,14 +220,29 @@ body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary
     <button class="primary" type="submit">Let's go</button>
   </form>
   <div id="pMain" class="hidden">
-    <div class="addbox">
-      <h2>Add a reel</h2>
+    <div id="install" class="hidden" style="margin-bottom:16px">
+      <b>Install the app to share from Instagram</b>
+      <span class="mute">Then send reels with Instagram's Share button. No copying links.</span>
+      <button class="primary" id="btnInstall" type="button">Install app</button>
+      <span class="mute hidden" id="installHow" style="font-size:14px">In Chrome, tap ⋮ ▸ <b>Add to Home screen</b> (or <b>Install app</b>).</span>
+    </div>
+    <div id="shareCard" class="hidden">
+      <h2>Send a reel</h2>
+      <ol>
+        <li><span>Open the reel in Instagram</span></li>
+        <li><span>Tap ➤, then <b>Share</b> at the bottom</span></li>
+        <li><span>Pick <b>HaveYouSeenThis</b>. Done!</span></li>
+      </ol>
+      <small>Works the same from TikTok and YouTube. Tip: long-press HaveYouSeenThis in that menu and pin it, so it's always first.</small>
+    </div>
+    <div class="addbox" id="addbox">
+      <h2>Paste a link</h2>
       <form id="addForm" class="row">
         <input id="linkIn" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Reel link">
         <button type="submit">Add</button>
       </form>
       <div class="row"><button type="button" class="light" id="btnPaste">Paste from clipboard</button></div>
-      <small id="shareHint">Or in Instagram: Share ▸ HaveYouSeenThis (after you install it below).</small>
+      <small id="shareHint">No time to install? Copy the link in Instagram and paste it here.</small>
     </div>
     <div id="pNow" style="margin-top:16px"><span class="mute" id="pNowLbl">On the TV</span><br><b id="pNowFrom">Waiting…</b><div class="mute" id="pPos"></div></div>
     <div class="reacts" style="margin-top:12px" id="reacts">
@@ -229,16 +255,15 @@ body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary
     <div class="row" style="margin-top:12px"><button type="button" id="pSkip" style="flex:1">Skip this one ▸</button></div>
     <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">Your reels</h3><ul class="list" id="pMine"></ul><p class="mute" id="pMineEmpty" style="margin:0">Nothing yet. Paste your first link above.</p></div>
     <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">In the room</h3><ul class="list" id="pPlayers"></ul></div>
-    <div id="install" class="hidden" style="margin-top:16px">
-      <b>Share straight from Instagram</b>
-      <span class="mute">Install HaveYouSeenThis and it shows up in the Share menu of Instagram, TikTok and YouTube.</span>
-      <button class="primary" id="btnInstall" type="button">Install app</button>
-    </div>
     <p class="mute" style="font-size:13px;margin-top:16px">Not you? <a href="#" id="rename" style="color:var(--acc2)">Change name</a> · <a href="./" id="leave" style="color:var(--acc2)">Leave room</a><span id="appSetWrap" class="hidden"> · <a href="#" id="appSettings" style="color:var(--acc2)">App settings</a></span></p>
   </div>
   <p id="pStatus" class="mute" style="margin:0;font-size:14px"></p>
 </section>
 
+<div id="sendOverlay" class="hidden" role="status">
+  <div><div class="tick" id="sendTick">✓</div><div class="big" id="sendBig"></div><div class="mute" id="sendSmall"></div>
+  <button id="sendOk" class="hidden" style="margin-top:18px">OK</button></div>
+</div>
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="vendor/peerjs.min.js"></script>

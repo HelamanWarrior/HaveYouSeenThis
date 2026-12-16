@@ -442,9 +442,9 @@ function startPhone(code, sharedText) {
   me.code = code; store.set('room', { code, at: Date.now() });
   history.replaceState(null, '', BASE + '?join=' + code);
   show('#phone'); $('#pRoom').textContent = 'Room ' + code;
-  if (sharedText) { sharedFlow = true; queueAdd(sharedText); }
+  if (sharedText) { sharedFlow = queueAdd(sharedText); if (sharedFlow) lastSharedId = outbox[outbox.length - 1].id; }
   if (!me.name) { $('#nameForm').classList.remove('hidden'); $('#nameIn').focus(); }
-  else { $('#pMain').classList.remove('hidden'); renderPhone(); }
+  else { $('#pMain').classList.remove('hidden'); renderPhone(); if (sharedFlow) sendOverlay('wait'); }
   connectPhone();
 }
 function pStatus(t) { $('#pStatus').textContent = t || ''; }
@@ -484,13 +484,16 @@ function onPhoneMsg(d) {
     const before = outbox.length;
     outbox = outbox.filter(o => !known.has(o.id));
     if (outbox.length < before) {
-      toast('Added to the queue ✓');
-      if (sharedFlow && !outbox.length) { sharedFlow = false; try { window.HystApp && window.HystApp.shareDone(); } catch {} }
+      if (!sharedFlow) toast('Added to the queue ✓');
+      if (sharedFlow && !outbox.length) {
+        sharedFlow = false; sendOverlay('done', d);
+        try { window.HystApp && window.HystApp.shareDone(); } catch {}
+      }
     }
     store.set('outbox', outbox); renderPhone();
   } else if (d.t === 'toast') {
     if (d.dupId) { outbox = outbox.filter(o => o.id !== d.dupId); store.set('outbox', outbox); renderPhone(); }
-    toast(d.msg);
+    if (sharedFlow) { sharedFlow = false; sendOverlay('fail', null, d.msg); } else toast(d.msg);
   }
 }
 function psend(m) { if (conn && conn.open) { conn.send(m); return true; } toast('Not connected yet'); return false; }
@@ -502,6 +505,32 @@ function queueAdd(text) {
   outbox.push(o); store.set('outbox', outbox);
   if (conn && conn.open) conn.send({ t: 'add', id: o.id, url: o.url });
   renderPhone(); return true;
+}
+
+let overlayT = null, overlayWait = null, lastSharedId = null;
+function sendOverlay(kind, st, msg) {
+  const o = $('#sendOverlay');
+  clearTimeout(overlayT); clearTimeout(overlayWait);
+  o.classList.remove('hidden', 'wait'); $('#sendOk').classList.add('hidden');
+  if (kind === 'wait') {
+    o.classList.add('wait'); $('#sendTick').textContent = '➤';
+    $('#sendBig').textContent = 'Sending to the TV…'; $('#sendSmall').textContent = 'Room ' + me.code;
+    overlayWait = setTimeout(() => {
+      $('#sendBig').textContent = 'Can’t reach the TV';
+      $('#sendSmall').textContent = 'Is room ' + me.code + ' still open on the TV? Your reel will be sent as soon as it’s back.';
+      $('#sendOk').classList.remove('hidden');
+    }, 9000);
+  } else if (kind === 'done') {
+    $('#sendTick').textContent = '✓'; $('#sendBig').textContent = 'Sent!';
+    const it = st && st.mine.find(i => i.id === lastSharedId);
+    $('#sendSmall').textContent = it && it.status === 'playing' ? 'It’s on the TV right now'
+      : st && st.pos === 'next round' ? 'In the queue for the next round'
+      : st && st.pos ? 'In the queue · your next turn is #' + st.pos + ' this round' : 'In the queue';
+    overlayT = setTimeout(() => o.classList.add('hidden'), 2200);
+  } else {
+    $('#sendTick').textContent = '!'; $('#sendBig').textContent = 'Not added'; $('#sendSmall').textContent = msg || '';
+    $('#sendOk').classList.remove('hidden');
+  }
 }
 
 function renderPhone() {
@@ -528,7 +557,11 @@ function renderPhone() {
 
 /* PWA install (gives the Share-menu entry on Android) */
 let deferredInstall = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (APP) return; deferredInstall = e; $('#install').classList.remove('hidden'); });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (APP) return; deferredInstall = e; $('#install').classList.remove('hidden'); $('#btnInstall').classList.remove('hidden'); $('#installHow').classList.add('hidden'); });
+// Android browser, not the app, not installed yet: always show how to install
+if (!APP && /Android/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches) {
+  setTimeout(() => { if (!deferredInstall) { $('#install').classList.remove('hidden'); $('#btnInstall').classList.add('hidden'); $('#installHow').classList.remove('hidden'); } }, 2500);
+}
 window.addEventListener('appinstalled', () => { $('#install').classList.add('hidden'); toast('Installed. Look for it in the Share menu.'); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
@@ -583,6 +616,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     const n = $('#nameIn').value.trim().slice(0, 20); if (!n) return;
     me.name = n; store.set('name', n);
     $('#nameForm').classList.add('hidden'); $('#pMain').classList.remove('hidden'); renderPhone();
+    if (sharedFlow) sendOverlay('wait');
     if (conn && conn.open) conn.send({ t: 'hello', pid: me.pid, name: me.name }); else connectPhone();
   });
   $('#rename').addEventListener('click', e => { e.preventDefault(); $('#nameIn').value = me.name; $('#pMain').classList.add('hidden'); $('#nameForm').classList.remove('hidden'); });
@@ -591,6 +625,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     try { const t = APP ? window.HystApp.clipboard() : await navigator.clipboard.readText(); if (!queueAdd(t)) $('#linkIn').focus(); }
     catch { $('#linkIn').focus(); toast('Long-press the box and tap Paste'); }
   });
+  $('#sendOk').addEventListener('click', () => $('#sendOverlay').classList.add('hidden'));
   $('#reacts').addEventListener('click', e => { const b = e.target.closest('button[data-e]'); if (b) psend({ t: 'react', e: b.dataset.e }); });
   $('#pSkip').addEventListener('click', () => psend({ t: 'skip' }));
   $('#btnInstall').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); deferredInstall = null; });
@@ -615,7 +650,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   }
   if (APP) {
     $('#hostCard').classList.add('hidden'); $('#btnScan').classList.remove('hidden'); $('#appSetWrap').classList.remove('hidden');
-    $('#shareHint').textContent = 'Or in Instagram, TikTok or YouTube: Share ▸ HaveYouSeenThis.';
+    $('#shareCard').classList.remove('hidden'); $('#addbox').classList.add('hidden');
+  } else if (matchMedia('(display-mode: standalone)').matches) {
+    // installed from the browser: it's in the Share menu now
+    $('#shareCard').classList.remove('hidden'); $('#addbox').classList.add('hidden');
   }
 
   // routing
@@ -628,7 +666,11 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   else if (join.length === 4) startPhone(join, shared || null);
   else if (shared) {
     if (recentRoom) startPhone(lastRoom.code, shared);
-    else { pendingShare = shared; show('#home'); toast('Enter the room code from the TV to send this reel'); $('#joinCode').focus(); }
+    else {
+      pendingShare = shared; show('#home');
+      if (APP) { toast('Scan the QR code on the TV to send this reel'); setTimeout(() => { try { window.HystApp.scan(); } catch {} }, 400); }
+      else { toast('Enter the room code from the TV to send this reel'); $('#joinCode').focus(); }
+    }
   } else if (APP && recentRoom) startPhone(lastRoom.code, null);
   else show('#home');
 }
