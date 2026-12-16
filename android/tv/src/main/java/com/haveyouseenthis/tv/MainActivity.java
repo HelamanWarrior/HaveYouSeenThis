@@ -49,9 +49,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = getSharedPreferences("hyst", MODE_PRIVATE);
-        String site = prefs.getString("site", null);
-        if (site == null) showSetup(null);
-        else showWeb(site);
+        showWeb(siteUrl());
     }
 
     private String siteUrl() {
@@ -251,9 +249,7 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (web == null) {
-            // on the address screen: go back to the room if one was set up
-            if (prefs.getString("site", null) != null) showWeb(siteUrl());
-            else super.onBackPressed();
+            super.onBackPressed();
             return;
         }
         long now = SystemClock.uptimeMillis();

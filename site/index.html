@@ -20,7 +20,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-u
 h1,h2,.brand{font-family:Unbounded,Inter,sans-serif;line-height:1.05;margin:0}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;border-radius:14px;padding:12px 18px;min-height:44px;background:var(--panel);font-weight:700}
-button.primary{background:var(--acc);color:#fff}
+button.primary,.btn.primary{background:var(--acc);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;border-radius:14px;padding:12px 18px;min-height:44px;font-weight:700;text-decoration:none}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
 input,select{background:#12060f;border:2px solid var(--line);border-radius:14px;padding:12px 14px;min-height:48px;font-size:16px;width:100%}
 .hidden{display:none!important}
@@ -187,6 +188,7 @@ body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary
 .addbox .row button{flex:1}
 .addbox button{background:#1b0b16;color:#fff}
 .addbox button.light{background:#ffffff33}
+.addbox.quiet{background:var(--panel);color:var(--ink)}.addbox.quiet h2{font-size:17px}.addbox.quiet button{background:#12060f}.addbox.quiet button.light{background:#12060f}
 .reacts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .reacts button{font-size:28px;padding:8px;background:var(--panel)}
 #pNow{background:var(--panel);border-radius:18px;padding:14px 16px}
@@ -222,10 +224,11 @@ body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary
   </form>
   <div id="pMain" class="hidden">
     <div id="install" class="hidden" style="margin-bottom:16px">
-      <b>Install the app to share from Instagram</b>
-      <span class="mute">Then send reels with Instagram's Share button. No copying links.</span>
-      <button class="primary" id="btnInstall" type="button">Install app</button>
-      <span class="mute hidden" id="installHow" style="font-size:14px">In Chrome, tap ⋮ ▸ <b>Add to Home screen</b> (or <b>Install app</b>).</span>
+      <b>Get the app and send reels with Instagram's Share button</b>
+      <span class="mute">No copying links. One tap from any reel.</span>
+      <a class="btn primary" id="apkLink" href="#">Download the Android app</a>
+      <span class="mute" style="font-size:13px">Android will ask you to allow installs from Chrome. That's normal for apps outside the Play Store.</span>
+      <button id="btnInstall" class="hidden" type="button">Or install it from Chrome instead</button>
     </div>
     <div id="shareCard" class="hidden">
       <h2>Send a reel</h2>
@@ -254,7 +257,7 @@ body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary
       <button type="button" data-e="❤️" aria-label="Love">❤️</button>
     </div>
     <div class="row" style="margin-top:12px"><button type="button" id="pSkip" style="flex:1">Skip this one ▸</button></div>
-    <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">Your reels</h3><ul class="list" id="pMine"></ul><p class="mute" id="pMineEmpty" style="margin:0">Nothing yet. Paste your first link above.</p></div>
+    <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">Your reels</h3><ul class="list" id="pMine"></ul><p class="mute" id="pMineEmpty" style="margin:0">Nothing yet. Send your first reel!</p></div>
     <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">In the room</h3><ul class="list" id="pPlayers"></ul></div>
     <p class="mute" style="font-size:13px;margin-top:16px">Not you? <a href="#" id="rename" style="color:var(--acc2)">Change name</a> · <a href="./" id="leave" style="color:var(--acc2)">Leave room</a><span id="appSetWrap" class="hidden"> · <a href="#" id="appSettings" style="color:var(--acc2)">App settings</a></span></p>
   </div>

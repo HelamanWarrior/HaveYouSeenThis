@@ -57,13 +57,8 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("hyst", MODE_PRIVATE);
         String shared = sharedText(getIntent());
         fromShare = shared != null;
-        String site = prefs.getString("site", null);
-        if (site == null) {
-            pendingShare = shared;
-            showSetup(null);
-        } else {
-            showWeb(withShare(site, shared));
-        }
+        pendingShare = shared;   // kept in case the site can't be reached and the address screen opens
+        showWeb(withShare(siteUrl(), shared));
     }
 
     @Override
@@ -270,10 +265,6 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (web == null && prefs.getString("site", null) != null) {
-            showWeb(siteUrl());
-            return;
-        }
         if (web != null && web.canGoBack()) {
             web.goBack();
             return;

@@ -22,19 +22,22 @@ To set up your own copy, fork this repository.
 
 ## 2. Host the website on Cloudflare Pages
 
-Cloudflare dashboard ▸ **Workers & Pages** ▸ **Create** ▸ **Pages** ▸ **Connect to Git** ▸ pick the repo.
+Cloudflare dashboard ▸ **Workers & Pages** ▸ **Create application** ▸ **Pages** ▸ **Connect to Git** ▸
+authorize GitHub ▸ pick the repo.
 
+- Project name: `haveyouseenthis`, which gives `https://haveyouseenthis.pages.dev`
+- Framework preset: *None*
 - Build command: *(leave empty)*
 - Build output directory: `site`
 
-You get an address like `https://haveyouseenthis.pages.dev` (the name depends on what you choose).
-Every push redeploys the site.
+Every push to `main` redeploys the site. `site/_redirects` adds two short download links:
+`…pages.dev/app` (phone app) and `…pages.dev/tv` (TV app).
 
 ## 3. Build the apps
 
-1. In the GitHub repo, go to **Settings ▸ Secrets and variables ▸ Actions ▸ Variables** and add
-   `HYST_SITE_URL` = your Pages address. This is optional: without it, the apps ask for the
-   address on first launch.
+1. Only if your site is **not** at `https://haveyouseenthis.pages.dev`: in the GitHub repo, go to
+   **Settings ▸ Secrets and variables ▸ Actions ▸ Variables** and add `HYST_SITE_URL` = your
+   address. The apps open that address with no setup screen.
 2. **Actions ▸ Build Android apps ▸ Run workflow.** It takes about 5 minutes.
 3. The APKs appear under **Releases ▸ latest**, at fixed links:
    - `https://github.com/boyan-g/HaveYouSeenThis/releases/download/latest/HaveYouSeenThis-TV.apk`
@@ -44,14 +47,15 @@ The workflow runs again by itself whenever you change something in `android/`.
 
 ## 4. Install
 
-**Phone:** open the Phone APK link in Chrome, download it, then tap it and allow
-"Install unknown apps" for Chrome when asked.
+**Phone:** scan the TV's QR code and tap **Download the Android app** on the page that opens (or go
+to `haveyouseenthis.pages.dev/app`). Open the download and allow "Install unknown apps" for Chrome
+when asked.
 
 **TV (Google TV / Android TV):**
 1. Install **Downloader** (by AFTVnews) from the TV's Play Store.
 2. Turn on developer options: Settings ▸ System ▸ About ▸ press OK on *Android TV OS build* 7 times.
 3. Settings ▸ Apps ▸ Security & restrictions ▸ Unknown sources ▸ turn on **Downloader**.
-4. In Downloader, type the TV APK link and install.
+4. In Downloader, type `haveyouseenthis.pages.dev/tv` and install.
 
 HaveYouSeenThis then shows up among the TV's apps.
 

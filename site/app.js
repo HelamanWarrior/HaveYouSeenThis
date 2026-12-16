@@ -9,6 +9,8 @@ const BASE = location.origin + location.pathname.replace(/index\.html$/, '');
 // Optional: point at your own PeerJS server, e.g. window.HYST_PEER = {host:'peer.example.com', port:443, secure:true}
 const TV = !!window.HystTV || params.has('tv');      // inside the Android TV app
 const APP = !!window.HystApp;                         // inside the Android phone app
+// Where the phone app is downloaded from (the latest GitHub release)
+const APK_URL = window.HYST_APK_URL || 'https://github.com/boyan-g/HaveYouSeenThis/releases/download/latest/HaveYouSeenThis-Phone.apk';
 const PEER_OPTS = Object.assign({ debug: 0 }, window.HYST_PEER || {});
 
 const store = {
@@ -557,10 +559,12 @@ function renderPhone() {
 
 /* PWA install (gives the Share-menu entry on Android) */
 let deferredInstall = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (APP) return; deferredInstall = e; $('#install').classList.remove('hidden'); $('#btnInstall').classList.remove('hidden'); $('#installHow').classList.add('hidden'); });
-// Android browser, not the app, not installed yet: always show how to install
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (APP) return; deferredInstall = e; $('#btnInstall').classList.remove('hidden'); });
+// Android browser, not the app, not installed yet: offer the app
 if (!APP && /Android/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches) {
-  setTimeout(() => { if (!deferredInstall) { $('#install').classList.remove('hidden'); $('#btnInstall').classList.add('hidden'); $('#installHow').classList.remove('hidden'); } }, 2500);
+  $('#apkLink').href = APK_URL;
+  $('#install').classList.remove('hidden');
+  $('#addbox').classList.add('quiet');
 }
 window.addEventListener('appinstalled', () => { $('#install').classList.add('hidden'); toast('Installed. Look for it in the Share menu.'); });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
