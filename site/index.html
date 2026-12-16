@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HaveYouSeenThis</title>
+<meta name="description" content="Everyone sends their saved reels, the TV plays them in fair, shuffled turns.">
+<meta name="theme-color" content="#1b0b16">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b0b16;--panel:#2a1222;--line:#4a2440;--ink:#fff1ea;--mute:#cfa9b9;--acc:#ff4f6d;--acc2:#ffd166;--ok:#7be3b0;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.brand{font-family:Unbounded,Inter,sans-serif;line-height:1.05;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;padding:12px 18px;min-height:44px;background:var(--panel);font-weight:700}
+button.primary{background:var(--acc);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+input,select{background:#12060f;border:2px solid var(--line);border-radius:14px;padding:12px 14px;min-height:48px;font-size:16px;width:100%}
+.hidden{display:none!important}
+.mute{color:var(--mute)}
+.q{background:#fff;border-radius:16px;padding:10px;line-height:0}.q svg{width:100%;height:auto;display:block}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;z-index:50;max-width:90vw}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#home{min-height:100%;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 80% 0%,#5a1636 0%,var(--bg) 60%)}
+#home .wrap{width:min(1100px,100%);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:48px;align-items:center}
+#home h1{font-size:clamp(40px,7vw,88px);font-weight:800}
+#home h1 span{color:var(--acc)}
+#home p.lead{font-size:clamp(17px,2vw,22px);max-width:34ch;margin:20px 0 28px;color:var(--mute)}
+.cards{display:grid;gap:16px}
+.card{background:var(--panel);border-radius:22px;padding:22px}
+.card h2{font-size:20px;margin-bottom:6px}
+.card p{margin:0 0 14px;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px;width:auto}
+.art{position:relative;height:340px}
+.art div{position:absolute;width:150px;aspect-ratio:9/16;border-radius:20px;display:grid;place-items:end start;padding:12px;font-weight:700;font-size:14px;box-shadow:0 20px 40px #0008}
+@media (max-width:760px){#home .wrap{grid-template-columns:minmax(0,1fr);gap:24px}.art{display:none}}
+</style>
+<section id="home">
+  <div class="wrap">
+    <div>
+      <h1>Have you<br>seen <span>this?</span></h1>
+      <p class="lead">Everyone sends the reels they saved. The big screen plays them in shuffled rounds, one from each person, so nobody hogs the remote.</p>
+      <div class="art" aria-hidden="true">
+        <div style="left:0;top:40px;background:linear-gradient(160deg,#ff4f6d,#7a1f52);transform:rotate(-8deg)">from Maria</div>
+        <div style="left:120px;top:0;background:linear-gradient(160deg,#ffd166,#e0673a);color:#2a1222;transform:rotate(3deg)">from Ivo</div>
+        <div style="left:250px;top:50px;background:linear-gradient(160deg,#7be3b0,#1f6f7a);color:#0d2a24;transform:rotate(10deg)">from Dani</div>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card" id="hostCard">
+        <h2>Host on this screen</h2>
+        <p>Open this on the laptop or TV everyone is watching. A QR code appears for friends to join.</p>
+        <div class="row">
+          <button class="primary" id="btnHost">Start a room</button>
+          <button id="btnResume" class="hidden"></button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Join from your phone</h2>
+        <p>Scan the QR on the TV, or type the 4-letter code.</p>
+        <form id="joinForm" class="row">
+          <input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Code, e.g. KPRZ" aria-label="Room code">
+          <button class="primary" type="submit">Join</button>
+        </form>
+        <button id="btnScan" class="primary hidden" type="button" style="margin-top:12px;width:100%">Scan the TV's QR code</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#host{height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 360px;background:var(--bg)}
+#stage{position:relative;background:#0a0408;display:grid;place-items:center;overflow:hidden}
+#frame{height:100%;aspect-ratio:9/16;max-width:100%;position:relative;background:#000}
+#frame iframe,#frame>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+#frame.wide{aspect-ratio:auto;width:100%}
+#fromTag{position:absolute;left:24px;top:24px;background:var(--acc);color:#fff;font:800 clamp(18px,2.2vw,30px) Unbounded,sans-serif;padding:10px 18px;border-radius:16px;z-index:5;box-shadow:0 10px 30px #0008}
+#hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;z-index:5;font-weight:500;text-align:center;max-width:80%}
+#stageBar{position:absolute;left:0;bottom:0;height:6px;background:var(--acc2);z-index:6;width:0}
+#idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:40px;background:radial-gradient(90% 70% at 50% 30%,#4a1430,#0a0408 75%);z-index:4}
+#idle h2{font-size:clamp(28px,4vw,56px);font-weight:800;margin-bottom:12px}
+#idle .q{width:min(36vh,320px);margin:24px auto 14px}
+#idle .big{font:800 clamp(28px,4vw,48px) Unbounded,sans-serif;letter-spacing:.08em;color:var(--acc2)}
+#board{margin-top:18px;display:grid;gap:6px;justify-items:center}
+.card.out{display:grid;gap:14px;justify-items:center;text-align:center;max-width:520px;padding:32px}
+.card.out .q{width:200px}
+.floaty{position:absolute;bottom:40px;font-size:56px;z-index:7;pointer-events:none;animation:rise 2.6s ease-out forwards;text-align:center}
+.floaty small{display:block;font:700 14px Inter,sans-serif;background:#000a;border-radius:8px;padding:2px 8px}
+@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-40px) scale(1.1)}100%{transform:translateY(-60vh) scale(1);opacity:0}}
+#side{background:var(--panel);display:flex;flex-direction:column;gap:18px;padding:22px;overflow:auto}
+#side .brand{font-size:22px;font-weight:800}#side .brand span{color:var(--acc)}
+.join{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}
+.join .code{font:800 34px Unbounded,sans-serif;letter-spacing:.06em;color:var(--acc2)}
+.join small{display:block;color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+#side h3{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:700}
+.now{background:#12060f;border-radius:16px;padding:14px}
+.now b{font-size:20px}
+.tbar{height:6px;background:var(--line);border-radius:6px;margin-top:10px;overflow:hidden}.tbar i{display:block;height:100%;width:0;background:var(--acc2)}
+ol.list,ul.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#12060f;border-radius:12px;padding:8px 12px;font-size:15px}
+.list li .mute{font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:8px;vertical-align:middle}.dot.on{background:var(--ok)}
+#side details{background:#12060f;border-radius:14px;padding:10px 14px}
+#side summary{cursor:pointer;font-weight:700;min-height:28px}
+#side label{display:grid;gap:6px;margin-top:12px;font-size:14px}
+#side label.chk{display:flex;align-items:flex-start;gap:10px}#side label.chk input{width:22px;min-height:22px;margin-top:2px}
+.keys{font-size:13px;color:var(--mute)}
+.ctrls{display:flex;gap:8px;flex-wrap:wrap}.ctrls button{flex:1;padding:10px 12px;font-size:14px;background:#12060f}
+#status{font-size:13px}
+body.tv #host{grid-template-columns:minmax(0,1fr) 300px}
+body.tv #side{gap:12px;padding:16px;scrollbar-width:none}
+body.tv .join{grid-template-columns:96px minmax(0,1fr);gap:10px}
+body.tv .join .code{font-size:28px}
+body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary:focus{outline:4px solid var(--acc2);outline-offset:2px}
+@media (max-width:700px){#host{grid-template-columns:minmax(0,1fr);grid-template-rows:60vh auto;height:auto;min-height:100vh}#frame{height:60vh}}
+</style>
+<section id="host" class="hidden">
+  <div id="stage">
+    <div id="frame"></div>
+    <div id="fromTag" class="hidden"></div>
+    <div id="hint" class="hidden"></div>
+    <div id="stageBar"></div>
+    <div id="idle">
+      <div>
+        <h2>Send your reels</h2>
+        <p class="mute">Scan with your phone camera, then paste or share links from Instagram, TikTok or YouTube.</p>
+        <div class="q" id="qrBig"></div>
+        <div class="big" id="codeBig"></div>
+        <div id="board"></div>
+      </div>
+    </div>
+  </div>
+  <aside id="side">
+    <div class="brand">HaveYouSeen<span>This</span></div>
+    <div class="join">
+      <div class="q" id="qrSmall"></div>
+      <div><div class="code" id="codeSmall"></div><small id="joinUrl"></small><div id="status" class="mute">Connecting…</div></div>
+    </div>
+    <div class="now">
+      <h3 id="roundLbl">Now showing</h3>
+      <b id="nowFrom">Nothing yet</b>
+      <div class="mute" id="nowWhat"></div>
+      <div class="tbar"><i id="tbar"></i></div>
+    </div>
+    <div class="ctrls">
+      <button id="btnNext">Next ▸</button>
+      <button id="btnPause">Pause timer</button>
+      <button id="btnFull">Fullscreen</button>
+    </div>
+    <div><h3 id="upLbl">Up next this round</h3><ol class="list" id="upNext"></ol></div>
+    <div><h3>Everyone</h3><ul class="list" id="players"></ul></div>
+    <details>
+      <summary>Settings</summary>
+      <label>Instagram reels play for
+        <select id="igSecs"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
+      </label>
+      <label class="chk" id="igWinRow"><input type="checkbox" id="igWin"><span>Play Instagram in a separate window, using the Instagram account signed in on this browser (experimental)</span></label>
+      <label class="chk"><input type="checkbox" id="anySkip" checked><span>Anyone can skip from their phone</span></label>
+      <button id="btnSite" class="hidden" style="margin-top:14px;width:100%">Change site address</button>
+      <button id="btnEnd" style="margin-top:10px;width:100%">End room</button>
+    </details>
+    <p class="keys" id="keys">Keys: → or N next · Space pause timer · F fullscreen</p>
+  </aside>
+</section>
+
+<style>
+#phone{max-width:560px;margin:0 auto;padding:18px 16px 40px;display:grid;gap:16px}
+#phone header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#phone header .brand{font-size:18px;font-weight:800}#phone header .brand span{color:var(--acc)}
+.pill{background:var(--panel);border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.addbox{background:var(--acc);border-radius:22px;padding:18px;display:grid;gap:10px;color:#fff}
+.addbox h2{font-size:22px}
+.addbox input{background:#fff;color:#1b0b16;border-color:#fff}
+.addbox .row button{flex:1}
+.addbox button{background:#1b0b16;color:#fff}
+.addbox button.light{background:#ffffff33}
+.reacts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.reacts button{font-size:28px;padding:8px;background:var(--panel)}
+#pNow{background:var(--panel);border-radius:18px;padding:14px 16px}
+#pNow b{font-size:18px}
+#pMine li a{color:var(--ink);overflow-wrap:anywhere;text-decoration:none;font-size:14px}
+#pMine li>span:last-child{flex:none}
+#pMine li button{padding:4px 10px;min-height:32px;font-size:13px}
+.tag{font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;background:var(--line);white-space:nowrap}
+.tag.playing{background:var(--acc2);color:#2a1222}.tag.played{background:transparent;color:var(--mute)}.tag.sending{background:transparent;color:var(--acc2)}
+#nameForm{background:var(--panel);border-radius:22px;padding:20px;display:grid;gap:12px}
+#install{background:var(--panel);border-radius:18px;padding:14px 16px;display:grid;gap:10px}
+</style>
+<section id="phone" class="hidden">
+  <header>
+    <div class="brand">HaveYouSeen<span>This</span></div>
+    <div class="pill" id="pRoom"></div>
+  </header>
+  <form id="nameForm" class="hidden">
+    <h2>What should the TV call you?</h2>
+    <input id="nameIn" maxlength="20" autocomplete="nickname" placeholder="Your name" aria-label="Your name">
+    <button class="primary" type="submit">Let's go</button>
+  </form>
+  <div id="pMain" class="hidden">
+    <div class="addbox">
+      <h2>Add a reel</h2>
+      <form id="addForm" class="row">
+        <input id="linkIn" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Reel link">
+        <button type="submit">Add</button>
+      </form>
+      <div class="row"><button type="button" class="light" id="btnPaste">Paste from clipboard</button></div>
+      <small id="shareHint">Or in Instagram: Share ▸ HaveYouSeenThis (after you install it below).</small>
+    </div>
+    <div id="pNow" style="margin-top:16px"><span class="mute" id="pNowLbl">On the TV</span><br><b id="pNowFrom">Waiting…</b><div class="mute" id="pPos"></div></div>
+    <div class="reacts" style="margin-top:12px" id="reacts">
+      <button type="button" data-e="😂" aria-label="Laugh">😂</button>
+      <button type="button" data-e="🔥" aria-label="Fire">🔥</button>
+      <button type="button" data-e="😮" aria-label="Wow">😮</button>
+      <button type="button" data-e="💀" aria-label="Dead">💀</button>
+      <button type="button" data-e="❤️" aria-label="Love">❤️</button>
+    </div>
+    <div class="row" style="margin-top:12px"><button type="button" id="pSkip" style="flex:1">Skip this one ▸</button></div>
+    <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">Your reels</h3><ul class="list" id="pMine"></ul><p class="mute" id="pMineEmpty" style="margin:0">Nothing yet. Paste your first link above.</p></div>
+    <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">In the room</h3><ul class="list" id="pPlayers"></ul></div>
+    <div id="install" class="hidden" style="margin-top:16px">
+      <b>Share straight from Instagram</b>
+      <span class="mute">Install HaveYouSeenThis and it shows up in the Share menu of Instagram, TikTok and YouTube.</span>
+      <button class="primary" id="btnInstall" type="button">Install app</button>
+    </div>
+    <p class="mute" style="font-size:13px;margin-top:16px">Not you? <a href="#" id="rename" style="color:var(--acc2)">Change name</a> · <a href="./" id="leave" style="color:var(--acc2)">Leave room</a><span id="appSetWrap" class="hidden"> · <a href="#" id="appSettings" style="color:var(--acc2)">App settings</a></span></p>
+  </div>
+  <p id="pStatus" class="mute" style="margin:0;font-size:14px"></p>
+</section>
+
+<div id="toast" class="hidden" role="status"></div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

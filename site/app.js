@@ -1,0 +1,638 @@
+/* HaveYouSeenThis: one screen hosts, phones join. Live sync uses PeerJS (WebRTC). */
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const PREFIX = 'haveyouseenthis-v1-';
+const ALPH = 'BCDFGHJKLMNPQRSTVWXZ';
+const params = new URLSearchParams(location.search);
+const BASE = location.origin + location.pathname.replace(/index\.html$/, '');
+// Optional: point at your own PeerJS server, e.g. window.HYST_PEER = {host:'peer.example.com', port:443, secure:true}
+const TV = !!window.HystTV || params.has('tv');      // inside the Android TV app
+const APP = !!window.HystApp;                         // inside the Android phone app
+const PEER_OPTS = Object.assign({ debug: 0 }, window.HYST_PEER || {});
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('hyst.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('hyst.' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('hyst.' + k); } catch {} }
+};
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const newCode = () => Array.from({ length: 4 }, () => ALPH[Math.floor(Math.random() * ALPH.length)]).join('');
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v != null && v !== false) el.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  return el;
+}
+function qr(el, text) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
+let toastT;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3200);
+}
+const show = id => { for (const s of ['#home', '#host', '#phone']) $(s).classList.toggle('hidden', s !== id); };
+
+/* ---------- Link parsing ---------- */
+function parseLink(raw) {
+  const m = String(raw || '').match(/https?:\/\/[^\s<>"']+/i);
+  if (!m) return null;
+  let u; try { u = new URL(m[0]); } catch { return null; }
+  const host = u.hostname.replace(/^(www|m|mobile)\./, '');
+  const p = u.pathname; let r;
+  if (host === 'youtube.com' || host === 'music.youtube.com') {
+    r = p.match(/^\/(?:shorts|embed|live)\/([\w-]{11})/);
+    const v = u.searchParams.get('v');
+    const id = r ? r[1] : (v && /^[\w-]{11}$/.test(v) ? v : null);
+    if (id) return { platform: 'youtube', vid: id, url: 'https://www.youtube.com/shorts/' + id };
+  }
+  if (host === 'youtu.be') {
+    const id = p.slice(1, 12);
+    if (/^[\w-]{11}$/.test(id)) return { platform: 'youtube', vid: id, url: 'https://www.youtube.com/shorts/' + id };
+  }
+  if (host === 'instagram.com' || host === 'instagr.am') {
+    r = p.match(/^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)/);
+    if (r) { const kind = r[1] === 'p' ? 'p' : 'reel'; return { platform: 'instagram', kind, vid: r[2], url: `https://www.instagram.com/${kind}/${r[2]}/` }; }
+  }
+  if (host.endsWith('tiktok.com')) {
+    r = p.match(/\/video\/(\d{8,})/);
+    if (r) return { platform: 'tiktok', vid: r[1], url: 'https://www.tiktok.com' + p };
+    return { platform: 'tiktok', vid: null, url: u.href };
+  }
+  return { platform: 'other', vid: null, url: u.href };
+}
+const PNAME = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', other: 'Link' };
+
+/* =====================================================================
+   HOST (the TV / laptop screen)
+   ===================================================================== */
+let S = null;            // host state
+let peer = null;
+const conns = new Map(); // pid -> DataConnection
+let playToken = 0, timer = null, igWin = null, lastAdvance = 0, wakeLock = null;
+
+function freshState(code) {
+  return { code, created: Date.now(), players: {}, order: [], round: [], roundNo: 0, lastPid: null, now: null,
+    settings: { igSecs: 45, igWin: false, anySkip: true } };
+}
+const saveHost = () => store.set('host', S);
+const pendingItem = pid => S.players[pid]?.items.find(i => i.status === 'queued');
+const findItem = (pid, id) => S.players[pid]?.items.find(i => i.id === id);
+
+// Fair order: shuffled rounds, one reel per person per round.
+function pickNext() {
+  for (let pass = 0; pass < 2; pass++) {
+    while (S.round.length) { const pid = S.round.shift(); if (pendingItem(pid)) return pid; }
+    const ready = S.order.filter(pid => pendingItem(pid));
+    if (!ready.length) return null;
+    shuffle(ready);
+    if (ready.length > 1 && ready[0] === S.lastPid) [ready[0], ready[1]] = [ready[1], ready[0]];
+    S.round = ready; S.roundNo++;
+  }
+  return null;
+}
+
+function startHost(resume) {
+  S = resume || freshState(newCode());
+  if (S.now) { const it = findItem(S.now.pid, S.now.id); if (it) it.status = 'queued'; S.now = null; }
+  show('#host');
+  const url = BASE + '?join=' + S.code;
+  qr($('#qrBig'), url); qr($('#qrSmall'), url);
+  $('#codeBig').textContent = S.code; $('#codeSmall').textContent = S.code;
+  $('#joinUrl').textContent = url.replace(/^https?:\/\//, '');
+  $('#igSecs').value = String(S.settings.igSecs); $('#igWin').checked = S.settings.igWin; $('#anySkip').checked = S.settings.anySkip;
+  saveHost(); renderHost(); openHostPeer(0);
+  try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch {}
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && S) try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch {}
+  });
+  if (pickable()) advance('start');
+}
+const pickable = () => S.order.some(pid => pendingItem(pid));
+
+function setStatus(txt, ok) { const el = $('#status'); el.textContent = txt; el.style.color = ok ? 'var(--ok)' : ''; }
+
+function openHostPeer(tries) {
+  if (typeof Peer === 'undefined') { setStatus('Could not load the connection library'); return; }
+  setStatus('Connecting…');
+  peer = new Peer(PREFIX + S.code, PEER_OPTS);
+  peer.on('open', () => setStatus('Live: phones can join', true));
+  peer.on('connection', conn => {
+    conn.on('data', d => onHostMsg(conn, d));
+    conn.on('close', () => { if (conn.pid && conns.get(conn.pid) === conn) { conns.delete(conn.pid); renderHost(); broadcast(); } });
+  });
+  peer.on('disconnected', () => { setStatus('Reconnecting…'); setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch {} }, 2000); });
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id') {
+      // usually our own previous session still held by the server after a reload
+      peer.destroy();
+      if (tries < 6) { setStatus('Reclaiming room ' + S.code + '…'); setTimeout(() => openHostPeer(tries + 1), 3000); }
+      else { S.code = newCode(); toast('Switched to a new room code'); startHost(S); }
+    } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
+      setStatus('Offline, retrying…');
+      setTimeout(() => { if (peer.destroyed) openHostPeer(tries); else if (peer.disconnected) try { peer.reconnect(); } catch {} }, 4000);
+    }
+  });
+}
+
+function onHostMsg(conn, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'hello') {
+    const pid = String(d.pid || '').slice(0, 40); if (!pid) return;
+    const name = String(d.name || 'Someone').trim().slice(0, 20) || 'Someone';
+    conn.pid = pid; conns.set(pid, conn);
+    if (!S.players[pid]) { S.players[pid] = { name, items: [] }; S.order.push(pid); }
+    S.players[pid].name = name;
+    broadcast(); return;
+  }
+  const pid = conn.pid; if (!pid || !S.players[pid]) return;
+  const P = S.players[pid];
+  if (d.t === 'add') {
+    const L = parseLink(d.url); if (!L) return send(pid, { t: 'toast', msg: "That doesn't look like a link" });
+    const id = String(d.id || uid()).slice(0, 40);
+    if (P.items.some(i => i.id === id)) return broadcast(); // resend after reconnect
+    for (const q of S.order) {
+      const dup = S.players[q].items.find(i => i.url === L.url);
+      if (dup) return send(pid, { t: 'toast', msg: q === pid ? 'You already added that one' : 'Already sent by ' + S.players[q].name, dupId: id });
+    }
+    if (P.items.filter(i => i.status === 'queued').length >= 40) return send(pid, { t: 'toast', msg: 'Max 40 waiting. Let some play first!' });
+    P.items.push({ id, ...L, status: 'queued', reacts: 0, at: Date.now() });
+    if (!S.now) advance('new'); else broadcast();
+  } else if (d.t === 'remove') {
+    const i = P.items.findIndex(x => x.id === d.id && x.status === 'queued');
+    if (i >= 0) { P.items.splice(i, 1); broadcast(); }
+  } else if (d.t === 'react') {
+    const e = ['😂', '🔥', '😮', '💀', '❤️'].includes(d.e) ? d.e : null; if (!e) return;
+    floaty(e, P.name);
+    if (S.now) { const it = findItem(S.now.pid, S.now.id); if (it && S.now.pid !== pid) it.reacts++; saveHost(); }
+  } else if (d.t === 'skip') {
+    const mine = S.now && S.now.pid === pid;
+    if (!mine && !S.settings.anySkip) return send(pid, { t: 'toast', msg: 'Only the host can skip right now' });
+    if (Date.now() - lastAdvance < 1500) return;
+    toast(P.name + ' skipped'); advance('skip');
+  }
+}
+
+function send(pid, msg) { const c = conns.get(pid); if (c && c.open) try { c.send(msg); } catch {} }
+
+function stateFor(pid) {
+  const P = S.players[pid];
+  const nowP = S.now && S.players[S.now.pid];
+  const nowIt = S.now && findItem(S.now.pid, S.now.id);
+  let pos = null;
+  if (P && pendingItem(pid)) { const i = S.round.indexOf(pid); pos = i >= 0 ? i + 1 : 'next round'; }
+  return {
+    t: 'state', code: S.code,
+    now: nowIt ? { from: nowP.name, platform: nowIt.platform, mine: S.now.pid === pid } : null,
+    pos,
+    players: S.order.map(q => ({ name: S.players[q].name, me: q === pid, online: conns.has(q),
+      queued: S.players[q].items.filter(i => i.status === 'queued').length })),
+    mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status })) : []
+  };
+}
+function broadcast() { for (const pid of conns.keys()) send(pid, stateFor(pid)); saveHost(); renderHost(); }
+
+function renderHost() {
+  if (!S) return;
+  const nowIt = S.now && findItem(S.now.pid, S.now.id);
+  $('#idle').classList.toggle('hidden', !!nowIt);
+  $('#fromTag').classList.toggle('hidden', !nowIt);
+  if (nowIt) {
+    const name = S.players[S.now.pid].name;
+    $('#fromTag').textContent = 'from ' + name;
+    $('#nowFrom').textContent = 'from ' + name;
+    $('#nowWhat').textContent = PNAME[nowIt.platform];
+    $('#roundLbl').textContent = 'Round ' + S.roundNo + ' · now showing';
+  } else {
+    $('#nowFrom').textContent = S.order.length ? 'Queue is empty' : 'Nothing yet';
+    $('#nowWhat').textContent = S.order.length ? 'Waiting for more reels' : 'Scan the QR to join';
+    $('#roundLbl').textContent = 'Now showing';
+  }
+  const up = $('#upNext'); up.replaceChildren();
+  const seen = new Set();
+  for (const pid of S.round) if (!seen.has(pid) && pendingItem(pid)) { seen.add(pid); up.append(h('li', null, h('span', null, S.players[pid].name), h('span', { class: 'mute' }, PNAME[pendingItem(pid).platform]))); }
+  $('#upLbl').textContent = 'Up next this round';
+  if (!up.children.length) {
+    const ready = S.order.filter(pid => pendingItem(pid));
+    if (ready.length) { $('#upLbl').textContent = 'Next round (order gets shuffled)'; for (const pid of ready) up.append(h('li', null, h('span', null, S.players[pid].name), h('span', { class: 'mute' }, PNAME[pendingItem(pid).platform]))); }
+    else up.append(h('li', null, h('span', { class: 'mute' }, 'Nobody has reels waiting')));
+  }
+  const pl = $('#players'); pl.replaceChildren();
+  for (const pid of S.order) {
+    const P = S.players[pid];
+    const q = P.items.filter(i => i.status === 'queued').length, done = P.items.filter(i => i.status === 'played').length;
+    pl.append(h('li', null, h('span', null, h('span', { class: 'dot' + (conns.has(pid) ? ' on' : '') }), P.name), h('span', { class: 'mute' }, q + ' waiting · ' + done + ' shown')));
+  }
+  if (!S.order.length) pl.append(h('li', null, h('span', { class: 'mute' }, 'No one yet')));
+  // leaderboard on idle screen
+  const b = $('#board'); b.replaceChildren();
+  const all = S.order.flatMap(pid => S.players[pid].items.filter(i => i.status === 'played' && i.reacts > 0).map(i => ({ name: S.players[pid].name, ...i })));
+  all.sort((a, c) => c.reacts - a.reacts);
+  if (all.length) {
+    b.append(h('div', { class: 'mute' }, 'Most reacted so far'));
+    for (const it of all.slice(0, 3)) b.append(h('div', null, h('b', null, it.name), ' · ' + PNAME[it.platform] + ' · ' + it.reacts + ' reactions'));
+  }
+}
+
+/* ---------- Playback ---------- */
+function stopPlayback() {
+  playToken++;
+  clearTimer();
+  $('#frame').replaceChildren(); $('#frame').classList.remove('wide');
+  hint(null);
+}
+function hint(txt) { const el = $('#hint'); el.classList.toggle('hidden', !txt); if (txt) el.textContent = txt; }
+
+function advance(reason) {
+  lastAdvance = Date.now();
+  if (S.now) {
+    const it = findItem(S.now.pid, S.now.id);
+    if (it) it.status = 'played';
+    S.lastPid = S.now.pid;
+  }
+  stopPlayback();
+  const pid = pickNext();
+  if (!pid) { S.now = null; broadcast(); return; }
+  const it = pendingItem(pid);
+  it.status = 'playing'; S.now = { pid, id: it.id };
+  broadcast();
+  play(it);
+}
+
+function startTimer(secs, token) {
+  clearTimer();
+  timer = { total: secs, left: secs, paused: false, token };
+  timer.iv = setInterval(() => {
+    if (!timer || timer.token !== playToken) return clearTimer();
+    if (!timer.paused) timer.left -= 0.25;
+    const pct = Math.max(0, 100 - (timer.left / timer.total) * 100) + '%';
+    $('#tbar').style.width = pct; $('#stageBar').style.width = pct;
+    if (timer.left <= 0) advance('timer');
+  }, 250);
+  $('#btnPause').textContent = 'Pause timer';
+}
+function clearTimer() {
+  if (timer) clearInterval(timer.iv);
+  timer = null; $('#tbar').style.width = '0'; $('#stageBar').style.width = '0';
+}
+function togglePause() {
+  if (!timer) return toast('No timer on this one');
+  timer.paused = !timer.paused;
+  $('#btnPause').textContent = timer.paused ? 'Resume timer' : 'Pause timer';
+}
+
+function iframe(src) {
+  const f = h('iframe', { src, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', allowfullscreen: '', scrolling: 'no', referrerpolicy: 'strict-origin-when-cross-origin' });
+  $('#frame').append(f); return f;
+}
+
+async function play(it) {
+  const token = playToken;
+  if (it.platform === 'youtube') return playYouTube(it, token);
+  if (it.platform === 'tiktok') return playTikTok(it, token);
+  if (it.platform === 'instagram') return playInstagram(it, token);
+  return outCard(it, token, 'This kind of link can’t play on the big screen. Scan to open it on your phones.', 20);
+}
+
+let ytP = null;
+function loadYT() {
+  if (ytP) return ytP;
+  ytP = new Promise(res => {
+    if (window.YT && window.YT.Player) return res(window.YT);
+    window.onYouTubeIframeAPIReady = () => res(window.YT);
+    const s = h('script', { src: 'https://www.youtube.com/iframe_api' });
+    s.onerror = () => res(null);
+    document.head.append(s);
+    setTimeout(() => res(window.YT && window.YT.Player ? window.YT : null), 12000);
+  });
+  return ytP;
+}
+async function playYouTube(it, token) {
+  const YT = await loadYT();
+  if (token !== playToken) return;
+  if (!YT) return outCard(it, token, 'YouTube didn’t load.', 20);
+  const host = h('div'); $('#frame').append(host);
+  let started = false;
+  const p = new YT.Player(host, {
+    videoId: it.vid, width: '100%', height: '100%',
+    playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, controls: 1 },
+    events: {
+      onReady: e => {
+        if (token !== playToken) return;
+        e.target.playVideo();
+        setTimeout(() => {
+          if (token !== playToken || started) return;
+          e.target.mute(); e.target.playVideo();
+          hint('The browser blocked sound. Click the video to unmute.');
+        }, 2500);
+      },
+      onStateChange: e => {
+        if (token !== playToken) return;
+        if (e.data === 1) { started = true; if (!e.target.isMuted()) hint(null); }
+        if (e.data === 0) advance('ended');
+      },
+      onError: () => { if (token === playToken) outCard(it, token, 'The owner doesn’t allow this video to play outside YouTube.', 20); }
+    }
+  });
+  void p;
+}
+
+async function resolveTikTok(it) {
+  if (it.vid) return it.vid;
+  try {
+    const r = await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(it.url));
+    const j = await r.json();
+    const id = j.embed_product_id || (String(j.html || '').match(/data-video-id="(\d+)"/) || [])[1];
+    if (id) { it.vid = String(id); saveHost(); return it.vid; }
+  } catch {}
+  return null;
+}
+async function playTikTok(it, token) {
+  const vid = await resolveTikTok(it);
+  if (token !== playToken) return;
+  if (!vid) return outCard(it, token, 'Short TikTok links can’t be opened here. Use “Copy link” in a browser, or open it on your phones.', 20);
+  iframe(`https://www.tiktok.com/player/v1/${vid}?autoplay=1&loop=0&rel=0&music_info=1&description=1&controls=1&progress_bar=1&play_button=1&volume_control=1&fullscreen_button=0&timestamp=1&native_context_menu=0&closed_caption=0`);
+  startTimer(180, token); // safety net if the player never reports the end
+  $('#tbar').style.opacity = '.25';
+  const onMsg = ev => {
+    if (token !== playToken) return window.removeEventListener('message', onMsg);
+    if (!/tiktok\.com$/.test(new URL(ev.origin).hostname)) return;
+    let d = ev.data; if (typeof d === 'string') try { d = JSON.parse(d); } catch { return; }
+    if (!d || !d['x-tiktok-player']) return;
+    if (d.type === 'onStateChange' && d.value === 0) { window.removeEventListener('message', onMsg); advance('ended'); }
+    if (d.type === 'onCurrentTime' && d.value && d.value.duration > 1 && d.value.currentTime >= d.value.duration - 0.35) { window.removeEventListener('message', onMsg); advance('ended'); }
+  };
+  window.addEventListener('message', onMsg);
+}
+
+function playInstagram(it, token) {
+  const secs = S.settings.igSecs;
+  if (S.settings.igWin && !TV) {
+    let ok = false;
+    try {
+      if (igWin && !igWin.closed) { igWin.location.href = it.url; ok = true; }
+      else { igWin = window.open(it.url, 'hyst_instagram'); ok = !!igWin; }
+    } catch { ok = false; }
+    if (!ok) {
+      const b = h('button', { class: 'primary', onclick: () => { igWin = window.open(it.url, 'hyst_instagram'); if (igWin) { card.remove(); startTimer(secs, token); } } }, 'Open the Instagram window');
+      const card = h('div', { class: 'card out', style: 'position:absolute;inset:auto;z-index:3' }, h('h2', null, 'Allow the Instagram window'), h('p', null, 'The browser blocked the pop-up. Click below once (and allow pop-ups for this site).'), b);
+      $('#frame').classList.add('wide'); $('#frame').append(h('div', { style: 'display:grid;place-items:center' }, card));
+      return;
+    }
+    $('#frame').classList.add('wide');
+    $('#frame').append(h('div', { style: 'display:grid;place-items:center;text-align:center;padding:40px' },
+      h('div', null, h('h2', { style: 'font-size:clamp(24px,3vw,40px)' }, 'Playing in the Instagram window'), h('p', { class: 'mute' }, 'Move that window to the TV and keep it full screen. Next one in ' + secs + ' seconds.'))));
+    startTimer(secs, token);
+    return;
+  }
+  const f = iframe(`https://www.instagram.com/${it.kind || 'reel'}/${it.vid}/embed/`);
+  if (window.HystTV) {
+    // The TV app taps the reel for us, since Instagram's player won't autoplay.
+    hint('Starting the reel…');
+    f.addEventListener('load', () => setTimeout(() => {
+      if (token !== playToken) return;
+      const r = f.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+      try { window.HystTV.tap((r.left + r.width / 2) * d, (r.top + r.height * 0.42) * d); } catch {}
+      hint(null);
+    }, 2200));
+  } else {
+    hint('Click the reel to play · next in ' + secs + 's (Space pauses)');
+    setTimeout(() => { if (token === playToken) hint(null); }, 7000);
+  }
+  startTimer(secs, token);
+}
+
+function outCard(it, token, why, secs) {
+  if (token !== playToken) return;
+  $('#frame').replaceChildren(); $('#frame').classList.add('wide');
+  const q = h('div', { class: 'q' }); qr(q, it.url);
+  $('#frame').append(h('div', { style: 'display:grid;place-items:center' },
+    h('div', { class: 'card out' }, h('h2', null, PNAME[it.platform] + ' link'), h('p', null, why), q, h('small', { class: 'mute', style: 'overflow-wrap:anywhere' }, it.url))));
+  startTimer(secs, token);
+}
+
+function floaty(e, name) {
+  const f = h('div', { class: 'floaty', style: `left:${10 + Math.random() * 75}%` }, e, h('small', null, name));
+  $('#stage').append(f); setTimeout(() => f.remove(), 2700);
+}
+
+function fullscreen() {
+  const d = document;
+  try { if (d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen(); } catch {}
+}
+
+/* =====================================================================
+   PHONE
+   ===================================================================== */
+const me = { pid: store.get('pid') || uid(), name: store.get('name') || '', code: null };
+store.set('pid', me.pid);
+let sharedFlow = false;
+let cpeer = null, conn = null, outbox = store.get('outbox', []), lastState = null, retry = 0, retryT = null;
+
+function startPhone(code, sharedText) {
+  if (me.code && me.code !== code) { try { conn && conn.close(); } catch {} lastState = null; }
+  me.code = code; store.set('room', { code, at: Date.now() });
+  history.replaceState(null, '', BASE + '?join=' + code);
+  show('#phone'); $('#pRoom').textContent = 'Room ' + code;
+  if (sharedText) { sharedFlow = true; queueAdd(sharedText); }
+  if (!me.name) { $('#nameForm').classList.remove('hidden'); $('#nameIn').focus(); }
+  else { $('#pMain').classList.remove('hidden'); renderPhone(); }
+  connectPhone();
+}
+function pStatus(t) { $('#pStatus').textContent = t || ''; }
+
+function connectPhone() {
+  if (typeof Peer === 'undefined') return pStatus('Could not load the connection library. Check your internet.');
+  if (!cpeer || cpeer.destroyed) {
+    cpeer = new Peer(PEER_OPTS);
+    cpeer.on('open', () => dial());
+    cpeer.on('disconnected', () => { try { cpeer.reconnect(); } catch {} });
+    cpeer.on('error', err => {
+      if (err.type === 'peer-unavailable') { pStatus('Can’t find room ' + me.code + '. Is the TV screen open? Retrying…'); later(); }
+      else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { pStatus('Connection trouble, retrying…'); later(); }
+    });
+  } else if (cpeer.open) dial();
+}
+function later() { clearTimeout(retryT); retry = Math.min(retry + 1, 6); retryT = setTimeout(connectPhone, 1500 * retry); }
+function dial() {
+  if (!me.name) return;
+  try { conn && conn.close(); } catch {}
+  pStatus('Connecting to room ' + me.code + '…');
+  conn = cpeer.connect(PREFIX + me.code, { reliable: true });
+  conn.on('open', () => {
+    retry = 0; pStatus('');
+    conn.send({ t: 'hello', pid: me.pid, name: me.name });
+    for (const o of outbox) conn.send({ t: 'add', id: o.id, url: o.url });
+  });
+  conn.on('data', onPhoneMsg);
+  conn.on('close', () => { pStatus('Lost the TV, reconnecting…'); later(); });
+  conn.on('error', () => later());
+}
+function onPhoneMsg(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'state') {
+    lastState = d;
+    const known = new Set(d.mine.map(i => i.id));
+    const before = outbox.length;
+    outbox = outbox.filter(o => !known.has(o.id));
+    if (outbox.length < before) {
+      toast('Added to the queue ✓');
+      if (sharedFlow && !outbox.length) { sharedFlow = false; try { window.HystApp && window.HystApp.shareDone(); } catch {} }
+    }
+    store.set('outbox', outbox); renderPhone();
+  } else if (d.t === 'toast') {
+    if (d.dupId) { outbox = outbox.filter(o => o.id !== d.dupId); store.set('outbox', outbox); renderPhone(); }
+    toast(d.msg);
+  }
+}
+function psend(m) { if (conn && conn.open) { conn.send(m); return true; } toast('Not connected yet'); return false; }
+
+function queueAdd(text) {
+  const L = parseLink(text);
+  if (!L) { toast('No link found in that'); return false; }
+  const o = { id: uid(), url: L.url, platform: L.platform };
+  outbox.push(o); store.set('outbox', outbox);
+  if (conn && conn.open) conn.send({ t: 'add', id: o.id, url: o.url });
+  renderPhone(); return true;
+}
+
+function renderPhone() {
+  const st = lastState;
+  if (st && st.now) {
+    $('#pNowLbl').textContent = 'On the TV now';
+    $('#pNowFrom').textContent = st.now.mine ? 'Your reel! (' + PNAME[st.now.platform] + ')' : 'from ' + st.now.from;
+  } else { $('#pNowLbl').textContent = 'On the TV'; $('#pNowFrom').textContent = st ? 'Nothing playing. Add a reel!' : 'Waiting…'; }
+  $('#pPos').textContent = st && st.pos ? (st.pos === 'next round' ? 'Your next reel plays next round' : 'Your next reel: #' + st.pos + ' in this round') : '';
+  const ul = $('#pMine'); ul.replaceChildren();
+  const items = [...(st ? st.mine : []), ...outbox.map(o => ({ ...o, status: 'sending' }))];
+  for (const it of items.slice().reverse()) {
+    const label = { queued: 'waiting', playing: 'on TV', played: 'shown', sending: 'sending…' }[it.status];
+    ul.append(h('li', null,
+      h('span', null, h('a', { href: it.url, target: '_blank', rel: 'noopener' }, PNAME[it.platform] + ' · ' + it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 34))),
+      h('span', { style: 'display:flex;gap:6px;align-items:center' }, h('span', { class: 'tag ' + it.status }, label),
+        it.status === 'queued' ? h('button', { type: 'button', onclick: () => psend({ t: 'remove', id: it.id }) }, 'Remove') : null,
+        it.status === 'sending' ? h('button', { type: 'button', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null)));
+  }
+  $('#pMineEmpty').classList.toggle('hidden', items.length > 0);
+  const pl = $('#pPlayers'); pl.replaceChildren();
+  for (const p of st ? st.players : []) pl.append(h('li', null, h('span', null, h('span', { class: 'dot' + (p.online ? ' on' : '') }), p.name + (p.me ? ' (you)' : '')), h('span', { class: 'mute' }, p.queued + ' waiting')));
+}
+
+/* PWA install (gives the Share-menu entry on Android) */
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (APP) return; deferredInstall = e; $('#install').classList.remove('hidden'); });
+window.addEventListener('appinstalled', () => { $('#install').classList.add('hidden'); toast('Installed. Look for it in the Share menu.'); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* =====================================================================
+   Wiring
+   ===================================================================== */
+{
+  // home
+  const saved = store.get('host');
+  if (saved && saved.code && Date.now() - saved.created < 12 * 3600e3) {
+    const b = $('#btnResume'); b.classList.remove('hidden'); b.textContent = 'Resume room ' + saved.code;
+    b.addEventListener('click', () => startHost(saved));
+  }
+  $('#btnHost').addEventListener('click', () => startHost(null));
+  $('#joinForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const c = $('#joinCode').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
+    if (c.length !== 4) return toast('The code has 4 letters');
+    startPhone(c, pendingShare);
+    pendingShare = null;
+  });
+
+  // host controls
+  $('#btnNext').addEventListener('click', () => advance('host'));
+  $('#btnPause').addEventListener('click', togglePause);
+  $('#btnFull').addEventListener('click', fullscreen);
+  $('#igSecs').addEventListener('change', e => { S.settings.igSecs = +e.target.value; saveHost(); });
+  $('#igWin').addEventListener('change', e => { S.settings.igWin = e.target.checked; saveHost(); if (e.target.checked) toast('Sign in to Instagram in this browser first'); });
+  $('#anySkip').addEventListener('change', e => { S.settings.anySkip = e.target.checked; saveHost(); });
+  $('#btnEnd').addEventListener('click', () => { store.del('host'); try { peer && peer.destroy(); } catch {} location.href = BASE; });
+  document.addEventListener('keydown', e => {
+    if ($('#host').classList.contains('hidden')) return;
+    if (TV && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      // TV remote: up/down walks through the side panel controls
+      const f = [...document.querySelectorAll('#side button, #side select, #side input, #side summary')].filter(el => el.offsetParent !== null);
+      let i = f.indexOf(document.activeElement);
+      i = e.key === 'ArrowDown' ? Math.min(f.length - 1, i + 1) : Math.max(0, i - 1);
+      if (f[i]) { f[i].focus(); f[i].scrollIntoView({ block: 'nearest' }); }
+      e.preventDefault(); return;
+    }
+    if (TV && e.key === 'Enter' && e.target.type === 'checkbox') { e.preventDefault(); e.target.click(); return; }
+    if (e.key === 'Enter' && (e.target === document.body || !e.target.closest('#side'))) { e.preventDefault(); togglePause(); return; }
+    if (e.target.closest('input,select,textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === 'n' || e.key === 'N' || e.key === 'MediaTrackNext') { e.preventDefault(); advance('key'); }
+    else if (e.key === ' ' || e.key === 'MediaPlayPause') { e.preventDefault(); togglePause(); }
+    else if (e.key === 'f' || e.key === 'F') fullscreen();
+  });
+
+  // phone
+  $('#nameForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const n = $('#nameIn').value.trim().slice(0, 20); if (!n) return;
+    me.name = n; store.set('name', n);
+    $('#nameForm').classList.add('hidden'); $('#pMain').classList.remove('hidden'); renderPhone();
+    if (conn && conn.open) conn.send({ t: 'hello', pid: me.pid, name: me.name }); else connectPhone();
+  });
+  $('#rename').addEventListener('click', e => { e.preventDefault(); $('#nameIn').value = me.name; $('#pMain').classList.add('hidden'); $('#nameForm').classList.remove('hidden'); });
+  $('#addForm').addEventListener('submit', e => { e.preventDefault(); if (queueAdd($('#linkIn').value)) $('#linkIn').value = ''; });
+  $('#btnPaste').addEventListener('click', async () => {
+    try { const t = APP ? window.HystApp.clipboard() : await navigator.clipboard.readText(); if (!queueAdd(t)) $('#linkIn').focus(); }
+    catch { $('#linkIn').focus(); toast('Long-press the box and tap Paste'); }
+  });
+  $('#reacts').addEventListener('click', e => { const b = e.target.closest('button[data-e]'); if (b) psend({ t: 'react', e: b.dataset.e }); });
+  $('#pSkip').addEventListener('click', () => psend({ t: 'skip' }));
+  $('#btnInstall').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); deferredInstall = null; });
+
+  // native app hooks
+  window.__hystKey = k => { if (!S) return; if (k === 'next') { if (Date.now() - lastAdvance > 600) advance('remote'); } else if (k === 'pause') togglePause(); };
+  window.__hystScanned = text => {
+    const t = String(text || '');
+    const m = t.match(/[?&]join=([A-Za-z]{4})/) || t.trim().match(/^([A-Za-z]{4})$/);
+    if (m) { startPhone(m[1].toUpperCase(), pendingShare); pendingShare = null; }
+    else toast('That QR code isn’t a HaveYouSeenThis room');
+  };
+  $('#btnScan').addEventListener('click', () => { try { window.HystApp.scan(); } catch { toast('Scanner unavailable'); } });
+  $('#btnSite').addEventListener('click', () => { try { window.HystTV.openSettings(); } catch {} });
+  $('#appSettings').addEventListener('click', e => { e.preventDefault(); try { window.HystApp.openSettings(); } catch {} });
+  $('#leave').addEventListener('click', e => { e.preventDefault(); store.del('room'); location.href = BASE; });
+  if (TV) {
+    document.body.classList.add('tv');
+    for (const id of ['#btnFull', '#igWinRow']) $(id).classList.add('hidden');
+    $('#btnSite').classList.toggle('hidden', !window.HystTV);
+    $('#keys').textContent = 'Remote: ▶ next · OK pause timer · ▲▼ menu';
+  }
+  if (APP) {
+    $('#hostCard').classList.add('hidden'); $('#btnScan').classList.remove('hidden'); $('#appSetWrap').classList.remove('hidden');
+    $('#shareHint').textContent = 'Or in Instagram, TikTok or YouTube: Share ▸ HaveYouSeenThis.';
+  }
+
+  // routing
+  var pendingShare = null;
+  const shared = [params.get('url'), params.get('text'), params.get('title')].filter(Boolean).join(' ');
+  const join = (params.get('join') || '').toUpperCase().replace(/[^A-Z]/g, '');
+  const lastRoom = store.get('room');
+  const recentRoom = lastRoom && Date.now() - lastRoom.at < 12 * 3600e3;
+  if (TV) startHost(saved && saved.code && Date.now() - saved.created < 12 * 3600e3 ? saved : null);
+  else if (join.length === 4) startPhone(join, shared || null);
+  else if (shared) {
+    if (recentRoom) startPhone(lastRoom.code, shared);
+    else { pendingShare = shared; show('#home'); toast('Enter the room code from the TV to send this reel'); $('#joinCode').focus(); }
+  } else if (APP && recentRoom) startPhone(lastRoom.code, null);
+  else show('#home');
+}
+
+// exposed for tests
+window.__hyst = { parseLink, pickNextFor: st => { S = st; return pickNext(); } };
+})();
