@@ -958,7 +958,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     $('#keys').textContent = 'Remote: ▶ next · OK pause / hold break · ▲▼ controls · OK on ⚙ closes this';
   }
   if (APP) {
-    $('#hostCard').classList.add('hidden'); $('#btnScan').classList.remove('hidden'); $('#appSetWrap').classList.remove('hidden');
+    $('#hostCard').classList.add('hidden'); $('#btnScan').classList.remove('hidden'); $('.scan-tip').classList.add('hidden'); $('#appSetWrap').classList.remove('hidden');
     $('#shareCard').classList.remove('hidden'); $('#addbox').classList.add('hidden');
   } else if (matchMedia('(display-mode: standalone)').matches) {
     // installed from the browser: it's in the Share menu now

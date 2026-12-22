@@ -217,7 +217,36 @@ select.inset{appearance:none;background:#0f0d12 url("data:image/svg+xml,%3Csvg x
 .vfd-input:focus-within{outline:3px solid var(--vfd);outline-offset:3px}
 #btnScan{margin-top:18px}
 @media (max-width:900px){.sleeve{grid-template-columns:minmax(0,1fr)}.sleeve-art{max-width:520px}}
-@media (max-width:640px){#joinCard{order:-1}.sleeve-art{display:none}.how li{font-size:14px}.keys-row{flex-direction:column}.keys-row .key.big,.join-form .key.big{flex:1 1 100%}.vfd-input{flex:1 1 100%;justify-content:center}}
+.m-only{display:none}
+@media (max-width:640px){
+  /* phones: like jackbox.tv, the page is "type the code, press Join"; hosting is a small extra below */
+  .d-only,.kicker,.how,.sleeve-art{display:none}
+  .m-only{display:block}
+  #home{place-items:start center;padding:18px 14px 28px}
+  .home-wrap{gap:14px}
+  .sleeve{grid-template-columns:minmax(0,1fr);padding:26px 18px 28px;text-align:center;box-shadow:none;background:none}
+  .sleeve::after{display:none}
+  .logo{font-size:clamp(40px,12.5vw,56px);transform-origin:center}
+  .logo span{margin:0 auto}
+  .sub{margin-top:14px;font-size:16px;color:var(--mute)}
+  .home-cards{grid-template-columns:minmax(0,1fr);gap:14px}
+  #joinCard{order:-1;padding:22px 18px 24px}
+  .code-label{font:700 12px/1 Archivo;font-stretch:125%;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);text-align:center;margin-bottom:12px}
+  .join-form{flex-direction:column;gap:18px}
+  .vfd-input{justify-content:center;padding:12px 18px 14px}
+  .vfd-input span{display:none}
+  .vfd-input input{font-size:72px;width:5.4ch;text-align:center;padding-left:.18em}
+  .join-form .key.big{width:100%;min-height:76px;font-size:16px}
+  .code-help{margin:-4px 0 14px;text-align:center;font-size:14px;color:var(--mute)}
+  .scan-tip{position:relative;margin:30px 0 0;text-align:center;font-size:13px;color:var(--mute)}
+  #btnScan{margin-top:16px}
+  #hostCard{padding:16px 18px 18px;background:none;box-shadow:none}
+  #hostCard.screws::before,#hostCard.screws::after,#joinCard.screws::before,#joinCard.screws::after{display:none}
+  .host-q{margin:0 0 10px;text-align:center;font-size:14px;color:var(--mute)}
+  .keys-row{flex-direction:column;gap:12px}
+  #hostCard .key.big{min-height:54px;font-size:12px;width:100%}
+  #hostCard .key.hot{color:#e9e3ee;background:linear-gradient(180deg,#4b4553,#2d2833 85%);box-shadow:0 6px 0 #0f0c12,inset 0 1px 0 rgba(255,255,255,.2)}
+}
 
 /* =====================================================================
    HOST: the TV (immersive)
@@ -455,22 +484,26 @@ body[data-screen=host] #toast::before{display:none}
     </div>
     <div class="home-cards">
       <div class="shell screws" id="hostCard">
-        <span class="t-label">Side A · Host</span>
-        <h2>Play it on this screen</h2>
-        <p>Open this on the TV or laptop everyone is watching. A QR code appears for friends to join.</p>
+        <span class="t-label d-only">Side A · Host</span>
+        <h2 class="d-only">Play it on this screen</h2>
+        <p class="d-only">Open this on the TV or laptop everyone is watching. A QR code appears for friends to join.</p>
+        <p class="m-only host-q">Hosting on this screen instead?</p>
         <div class="keys-row">
           <button class="key big hot" id="btnHost"><span class="glyph">▶</span>Start a room</button>
           <button class="key big cream hidden" id="btnResume"></button>
         </div>
       </div>
       <div class="shell screws" id="joinCard">
-        <span class="t-label">Side B · Join</span>
-        <h2>Join from your phone</h2>
-        <p>Scan the QR code on the TV, or type the 4-letter code.</p>
+        <span class="t-label d-only">Side B · Join</span>
+        <h2 class="d-only">Join from your phone</h2>
+        <p class="d-only">Scan the QR code on the TV, or type the 4-letter code.</p>
+        <label class="m-only code-label" for="joinCode">Room code</label>
+        <p class="m-only code-help">The 4 letters on the TV</p>
         <form id="joinForm" class="join-form">
-          <label class="vfd-input"><span>CH</span><input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="____" aria-label="Room code"></label>
+          <label class="vfd-input"><span>CH</span><input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="····" aria-label="Room code"></label>
           <button class="key big hot" type="submit"><span class="glyph">⏏</span>Join</button>
         </form>
+        <p class="m-only scan-tip">Or scan the QR code on the TV with your camera</p>
         <button id="btnScan" class="key big cream wide hidden" type="button"><span class="glyph">⌖</span>Scan the TV's QR code</button>
       </div>
     </div>
