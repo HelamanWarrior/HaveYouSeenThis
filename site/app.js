@@ -828,15 +828,12 @@ function renderPhone() {
 }
 
 /* PWA install (gives the Share-menu entry on Android) */
-let deferredInstall = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); if (APP) return; deferredInstall = e; $('#btnInstall').classList.remove('hidden'); });
-// Android browser, not the app, not installed yet: offer the app
+// Android browser, not the app, not installed yet: a small link to the app in the footer (no big card in the way)
 if (!APP && /Android/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches) {
   $('#apkLink').href = APK_URL;
-  $('#install').classList.remove('hidden');
-  $('#addbox').classList.add('quiet');
+  $('#apkWrap').classList.remove('hidden');
 }
-window.addEventListener('appinstalled', () => { $('#install').classList.add('hidden'); toast('Installed. Look for it in the Share menu.'); });
+window.addEventListener('appinstalled', () => toast('Installed. Look for it in the Share menu.'));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* =====================================================================
@@ -929,7 +926,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   $('#sendOk').addEventListener('click', () => $('#sendOverlay').classList.add('hidden'));
   $('#reacts').addEventListener('click', e => { const b = e.target.closest('button[data-e]'); if (b) psend({ t: 'react', e: b.dataset.e }); });
   $('#pSkip').addEventListener('click', () => psend({ t: 'skip' }));
-  $('#btnInstall').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); deferredInstall = null; });
 
   // native app hooks
   window.__hystKey = k => { if (!S) return; pokeDeck(); if (k === 'next') { if (Date.now() - lastAdvance > 600) advance('remote'); } else if (k === 'pause') togglePause(); };
