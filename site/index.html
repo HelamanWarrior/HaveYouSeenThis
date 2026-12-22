@@ -173,18 +173,15 @@ select.inset{appearance:none;background:#0f0d12 url("data:image/svg+xml,%3Csvg x
   background:var(--noise),linear-gradient(160deg,#1d1922,#0e0c11);box-shadow:0 30px 70px -30px #000,inset 0 0 0 1px rgba(255,255,255,.05)}
 .sleeve::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--s1) 0 20%,var(--s2) 20% 40%,var(--s3) 40% 60%,var(--s4) 60% 80%,var(--s5) 80%);opacity:.85}
 .kicker{color:var(--s1);margin-bottom:12px}
-.logo{font:400 clamp(40px,6.4vw,82px)/.86 Bungee,sans-serif;margin:0;transform:skewX(-9deg);transform-origin:left;
-  background:linear-gradient(180deg,#ffffff 0%,#dfe3ea 40%,#6e7584 50%,#cfd5df 58%,#ffffff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+.logo{font:400 clamp(38px,5.6vw,74px)/.84 Bungee,sans-serif;margin:0;transform:skewX(-9deg);transform-origin:left;
   filter:drop-shadow(0 3px 0 #0b090d) drop-shadow(0 10px 20px rgba(0,0,0,.6))}
-.logo small{display:block;font-size:.42em;letter-spacing:.04em}
-.tagline{font:400 clamp(16px,1.6vw,19px)/1.45 Archivo;max-width:44ch;margin:16px 0 0;color:#d9d1e0}
-.tagline b{display:block;font:400 clamp(19px,2vw,24px)/1.15 Bungee;color:var(--text);margin-bottom:8px}
-.how{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px;max-width:46ch}
+.logo span{display:block;width:fit-content;color:transparent;-webkit-background-clip:text;background-clip:text;
+  background:linear-gradient(180deg,#ffffff 0%,#dfe3ea 40%,#6e7584 52%,#cfd5df 60%,#ffffff 100%);-webkit-background-clip:text;background-clip:text}
+.sub{margin:22px 0 0;font:600 clamp(17px,1.7vw,21px)/1.3 Archivo;font-stretch:105%;color:#d9d1e0}
+.how{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:10px;max-width:46ch}
 .how li{display:flex;align-items:center;gap:12px;font-size:15px;color:#d9d1e0}
 .how b{flex:none;width:30px;height:30px;border-radius:6px;display:grid;place-items:center;font:400 22px/1 VT323;color:var(--vfd);
   background:radial-gradient(120% 140% at 30% 0%,#0c2226,#040a0b 70%);box-shadow:inset 0 0 0 1.5px #000;text-shadow:0 0 6px var(--vfd)}
-.platforms{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 0}
-.platforms span{font:700 10px/1 Archivo;font-stretch:115%;letter-spacing:.1em;text-transform:uppercase;color:var(--tape);background:var(--cream);padding:7px 9px;border-radius:4px;box-shadow:0 2px 0 var(--rule)}
 .sleeve-art{position:relative;padding:0 0 34px}
 .mini-tv{padding:12px;border-radius:22px;background:var(--noise),linear-gradient(180deg,#2c2732,#151218);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 30px 50px -20px #000}
 .mini-screen{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:radial-gradient(70% 90% at 50% 50%,#1b1620,#050406);container-type:inline-size}
@@ -430,14 +427,13 @@ body[data-screen=host] #toast::before{display:none}
     <div class="sleeve">
       <div class="sleeve-text">
         <span class="t-label kicker">A watch party for the reels you've saved</span>
-        <h1 class="logo">Have You<small>Seen This?</small></h1>
-        <p class="tagline"><b>Share reels to the big screen.</b> Everyone sends the reels they saved on their phone, and the TV plays them one after another, taking turns so nobody hogs it.</p>
+        <h1 class="logo"><span>Have you</span> <span>seen this?</span></h1>
+        <p class="sub">Share reels to the big screen</p>
         <ol class="how">
-          <li><b>1</b><span>Start a room on the TV or laptop</span></li>
-          <li><b>2</b><span>Friends scan the QR code with their phone</span></li>
-          <li><b>3</b><span>Everyone shares reels. The TV plays them in turns</span></li>
+          <li><b>1</b><span>Start a room on the TV</span></li>
+          <li><b>2</b><span>Friends scan the QR code</span></li>
+          <li><b>3</b><span>Everyone shares reels, the TV takes turns</span></li>
         </ol>
-        <p class="platforms"><span>Instagram</span><span>TikTok</span><span>YouTube Shorts</span><span>Facebook</span><span>Pinterest</span></p>
       </div>
       <div class="sleeve-art" aria-hidden="true">
         <div class="mini-tv">
