@@ -226,6 +226,15 @@ function onHostMsg(conn, d) {
 
 function send(pid, msg) { const c = conns.get(pid); if (c && c.open) try { c.send(msg); } catch {} }
 
+// Everyone's reels, for "All tapes" on the phones: on the TV, then waiting (in the order shared),
+// then shown (most recent first, last 30)
+function allTapes() {
+  const list = [];
+  S.order.forEach((pid, pi) => { for (const i of S.players[pid].items) list.push({ i, pid, pi }); });
+  const by = st => list.filter(x => x.i.status === st);
+  return [...by('playing'), ...by('queued').sort((a, b) => (a.i.at || 0) - (b.i.at || 0)),
+    ...by('played').sort((a, b) => (b.i.playedAt || 0) - (a.i.playedAt || 0)).slice(0, 30)];
+}
 function stateFor(pid) {
   const P = S.players[pid];
   const nowP = S.now && S.players[S.now.pid];
@@ -240,7 +249,8 @@ function stateFor(pid) {
     reactions: S.settings.reactions !== false,
     players: S.order.map(q => ({ name: S.players[q].name, me: q === pid, online: conns.has(q),
       queued: S.players[q].items.filter(i => i.status === 'queued').length })),
-    mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null })) : []
+    mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null })) : [],
+    all: allTapes().map(({ i, pid: q, pi }) => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null, from: S.players[q].name, pi, mine: q === pid }))
   };
 }
 function broadcast() { for (const pid of conns.keys()) send(pid, stateFor(pid)); saveHost(); renderHost(); }
@@ -325,7 +335,7 @@ function advance(reason) {
   let prev = null;
   if (S.now) {
     const it = findItem(S.now.pid, S.now.id);
-    if (it) { it.status = 'played'; prev = { name: S.players[S.now.pid].name, reacts: it.reacts || 0 }; }
+    if (it) { it.status = 'played'; it.playedAt = Date.now(); prev = { name: S.players[S.now.pid].name, reacts: it.reacts || 0 }; }
     S.lastPid = S.now.pid;
   }
   const ghost = S.now ? stopCard() : null; // freeze the reel that just ended, show ■ STOP
@@ -920,16 +930,19 @@ function renderPhone() {
     $('#pNowFrom').textContent = st.now.mine ? 'Your reel! (' + PNAME[st.now.platform] + ')' : 'from ' + st.now.from;
   } else { $('#pNowLbl').textContent = 'On the TV'; $('#pNowFrom').textContent = st ? 'Nothing playing. Add a reel!' : 'Waiting…'; }
   $('#pPos').textContent = st && st.pos ? (st.pos === 'next round' ? 'Your next reel plays next round' : 'Your next reel: #' + st.pos + ' in this round') : '';
-  const items = [...(st ? st.mine : []), ...outbox.map(o => ({ ...o, status: 'sending' }))];
-  setList($('#pMine'), JSON.stringify(items.map(i => [i.id, i.url, i.status, i.title, i.by])), () => { const ul = []; items.slice().reverse().forEach((it, i) => {
+  // All tapes: everyone's reels (your own still-sending ones first); older TVs only send your own
+  const myPi = st && st.players ? st.players.findIndex(p => p.me) : 0;
+  const items = [...outbox.map(o => ({ ...o, status: 'sending', mine: true, pi: myPi })),
+    ...(st ? st.all || st.mine.map(i => ({ ...i, mine: true, pi: myPi })) : [])];
+  setList($('#pMine'), JSON.stringify(items.map(i => [i.id, i.status, i.title, i.from, i.pi, i.mine])), () => items.map(it => {
     const label = { queued: 'waiting', playing: 'on TV', played: 'shown', sending: 'sending…' }[it.status];
-    ul.push(h('li', { class: 'mytape' },
-      h('a', { href: it.url, target: '_blank', rel: 'noopener' }, h('span', { class: 't' }, it.title || 'Tape ' + (items.length - i) + ' · ' + PNAME[it.platform]),
-        h('small', null, it.title ? PNAME[it.platform] : it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38))),
+    return h('li', { class: 'mytape' + (it.mine ? ' mine' : ''), style: '--c:' + STRIPES[Math.max(0, it.pi || 0) % STRIPES.length] },
+      h('a', { href: it.url, target: '_blank', rel: 'noopener' }, h('span', { class: 't' }, it.title || PNAME[it.platform] + ' reel'),
+        h('small', null, (it.mine ? 'You' : it.from) + ' · ' + PNAME[it.platform])),
       h('span', { class: 'end' }, h('span', { class: 'tag ' + it.status }, label),
-        it.status === 'queued' ? h('button', { type: 'button', class: 'key small', onclick: () => psend({ t: 'remove', id: it.id }) }, 'Remove') : null,
-        it.status === 'sending' ? h('button', { type: 'button', class: 'key small', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null)));
-  }); return ul; });
+        it.mine && it.status === 'queued' ? h('button', { type: 'button', class: 'key small x', 'aria-label': 'Remove', title: 'Remove', onclick: () => psend({ t: 'remove', id: it.id }) }, '✕') : null,
+        it.status === 'sending' ? h('button', { type: 'button', class: 'key small', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null));
+  }));
   $('#pMineEmpty').classList.toggle('hidden', items.length > 0);
   // collapsed summary: how many, and what's happening with them
   const n = k => items.filter(i => i.status === k).length;
@@ -1039,7 +1052,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   $('#sendOk').addEventListener('click', () => $('#sendOverlay').classList.add('hidden'));
   $('#reacts').addEventListener('click', e => { const b = e.target.closest('button[data-e]'); if (b) psend({ t: 'react', e: b.dataset.e }); });
   $('#pSkip').addEventListener('click', () => psend({ t: 'skip' }));
-  // "Your tapes" stays the way you left it (closed by default)
+  // "All tapes" stays the way you left it (closed by default)
   $('#tapesBox').open = store.get('tapesOpen', false);
   $('#tapesBox').addEventListener('toggle', () => store.set('tapesOpen', $('#tapesBox').open));
 

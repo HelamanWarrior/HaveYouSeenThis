@@ -442,7 +442,7 @@ body.tv #deck{bottom:4vh}
 .fold summary:focus-visible{outline:3px solid var(--vfd);outline-offset:3px}
 .fold-sum{margin-left:auto;font:16px/1 VT323;letter-spacing:.03em;text-transform:uppercase;color:var(--vfd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fold[open] summary{margin-bottom:12px}
-.mytape{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px 9px 12px;border-radius:4px;background:var(--cream);color:var(--ink);box-shadow:0 3px 0 var(--rule)}
+.mytape{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px 9px 12px;border-radius:4px;background:var(--cream);color:var(--ink);box-shadow:0 3px 0 var(--rule);border-left:7px solid var(--c,var(--rule))}
 .mytape:nth-child(odd){transform:rotate(-.5deg)}
 .mytape a{flex:1;color:var(--ink);text-decoration:none;font:400 17px/1.15 "Permanent Marker";overflow:hidden}
 .mytape a .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -451,6 +451,7 @@ body.tv #deck{bottom:4vh}
 .tag{font:700 10px Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:#8a7a58;border-radius:3px;padding:4px 6px;white-space:nowrap}
 .tag.playing{background:var(--ink)}.tag.played{background:#3d7a52}.tag.sending{background:var(--s1)}
 .mytape .key.small{color:var(--ink);background:#e6d8b8;box-shadow:0 3px 0 #a8966c}
+.mytape .key.small.x{width:30px;padding:6px 0 4px;font-size:13px;letter-spacing:0}
 #pPlayers{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #pPlayers .spine{height:42px}
 #pPlayers .spine .lbl{font-size:17px}
@@ -685,9 +686,9 @@ body[data-screen=host] #toast::before{display:none}
       </div>
 
       <details id="tapesBox" class="fold">
-        <summary><span class="t-label">Your tapes</span><span class="fold-sum" id="tapesSum"></span></summary>
+        <summary><span class="t-label">All tapes</span><span class="fold-sum" id="tapesSum"></span></summary>
         <ul class="mytapes" id="pMine"></ul>
-        <p class="mute" id="pMineEmpty" style="margin:0 4px">Nothing yet. Send your first reel!</p>
+        <p class="mute" id="pMineEmpty" style="margin:0 4px">No reels yet. Send the first one!</p>
       </details>
       <div>
         <div class="sec-label"><span class="t-label">In the room</span></div>
