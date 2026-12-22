@@ -240,7 +240,7 @@ function stateFor(pid) {
     reactions: S.settings.reactions !== false,
     players: S.order.map(q => ({ name: S.players[q].name, me: q === pid, online: conns.has(q),
       queued: S.players[q].items.filter(i => i.status === 'queued').length })),
-    mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null, by: i.by || null })) : []
+    mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null })) : []
   };
 }
 function broadcast() { for (const pid of conns.keys()) send(pid, stateFor(pid)); saveHost(); renderHost(); }
@@ -266,7 +266,7 @@ function renderHost() {
     $('#roundLbl').textContent = 'Round ' + S.roundNo;
     $('#nowFrom').textContent = 'From ' + S.players[S.now.pid].name;
     $('#nowTitle').textContent = nowIt.title || '';
-    $('#nowWhat').textContent = PNAME[nowIt.platform] + (nowIt.by ? ' · ' + nowIt.by : '');
+    $('#nowWhat').textContent = PNAME[nowIt.platform];
   }
   // idle screen wording
   $('#idleTitle').replaceChildren(S.order.length ? 'Tape’s out ' : 'Insert tape ', h('span', { class: 'blink' }, '▸'));
@@ -925,7 +925,7 @@ function renderPhone() {
     const label = { queued: 'waiting', playing: 'on TV', played: 'shown', sending: 'sending…' }[it.status];
     ul.push(h('li', { class: 'mytape' },
       h('a', { href: it.url, target: '_blank', rel: 'noopener' }, h('span', { class: 't' }, it.title || 'Tape ' + (items.length - i) + ' · ' + PNAME[it.platform]),
-        h('small', null, it.title ? (it.by ? it.by + ' · ' : '') + PNAME[it.platform] : it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38))),
+        h('small', null, it.title ? PNAME[it.platform] : it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38))),
       h('span', { class: 'end' }, h('span', { class: 'tag ' + it.status }, label),
         it.status === 'queued' ? h('button', { type: 'button', class: 'key small', onclick: () => psend({ t: 'remove', id: it.id }) }, 'Remove') : null,
         it.status === 'sending' ? h('button', { type: 'button', class: 'key small', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null)));
