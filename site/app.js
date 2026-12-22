@@ -250,6 +250,11 @@ const waiting = pid => S.players[pid].items.filter(i => i.status === 'queued').l
 function spine(pid, meta, cls) {
   return h('li', { class: 'spine' + (cls ? ' ' + cls : ''), style: '--c:' + pcolor(pid) }, h('i'), h('span', { class: 'lbl' }, S.players[pid].name), h('span', { class: 'meta' }, meta));
 }
+// Replace a list's items only when what they'd show actually changed (no tearing down labels on every update)
+function setList(el, key, build) {
+  if (el.dataset.key === key) return;
+  el.dataset.key = key; el.replaceChildren(...build());
+}
 function renderHost() {
   if (!S) return;
   const nowIt = S.now && findItem(S.now.pid, S.now.id);
@@ -266,35 +271,28 @@ function renderHost() {
   $('#idleSub').textContent = S.order.length ? 'Share another reel to keep it going' : 'Scan with your phone camera, then share a reel';
 
   // right rail: on air + up next, as tape spines
-  const up = $('#upNext'); up.replaceChildren();
-  if (nowIt) up.append(spine(S.now.pid, h('b', null, '▶ Now'), 'now'));
   const order = []; const seen = new Set();
   for (const pid of S.round) if (!seen.has(pid) && pendingItem(pid)) { seen.add(pid); order.push(pid); }
   let label = 'Up next';
   if (!order.length) { for (const pid of S.order) if (pendingItem(pid)) order.push(pid); if (order.length) label = 'Next round · shuffled'; }
-  $('#upLbl').textContent = label;
+  if ($('#upLbl').textContent !== label) $('#upLbl').textContent = label;
   const thisRound = label === 'Up next';
-  order.slice(0, 4).forEach((pid, i) => {
-    const pos = !thisRound ? '' : i === 0 ? 'Next · ' : '#' + (i + 1) + ' · ';
-    up.append(spine(pid, pos + waiting(pid) + ' waiting', conns.has(pid) ? '' : 'off'));
-  });
-  if (order.length > 4) up.append(h('li', { class: 'more' }, '+' + (order.length - 4) + ' more'));
-  if (!nowIt && !order.length) up.append(h('li', { class: 'more' }, 'Nobody has reels waiting'));
+  const rows = [];   // [pid, meta, class] or [null, text]
+  if (nowIt) rows.push([S.now.pid, '▶ Now', 'now']);
+  order.slice(0, 4).forEach((pid, i) => rows.push([pid, (!thisRound ? '' : i === 0 ? 'Next · ' : '#' + (i + 1) + ' · ') + waiting(pid) + ' waiting', conns.has(pid) ? '' : 'off']));
+  if (order.length > 4) rows.push([null, '+' + (order.length - 4) + ' more']);
+  if (!nowIt && !order.length) rows.push([null, 'Nobody has reels waiting']);
+  setList($('#upNext'), JSON.stringify(rows.map(r => [r[0] && S.players[r[0]].name, pcolor(r[0]), ...r])), () => rows.map(([pid, meta, cls]) =>
+    pid == null ? h('li', { class: 'more' }, meta) : spine(pid, cls === 'now' ? h('b', null, meta) : meta, cls)));
 
   // idle: everyone in the room
-  const pl = $('#players'); pl.replaceChildren();
-  for (const pid of S.order) {
-    const P = S.players[pid], done = P.items.filter(i => i.status === 'played').length;
-    pl.append(spine(pid, waiting(pid) + ' waiting · ' + done + ' shown', conns.has(pid) ? '' : 'off'));
-  }
+  const prow = S.order.map(pid => [pid, S.players[pid].name, pcolor(pid), waiting(pid) + ' waiting · ' + S.players[pid].items.filter(i => i.status === 'played').length + ' shown', conns.has(pid) ? '' : 'off']);
+  setList($('#players'), JSON.stringify(prow), () => prow.map(([pid, , , meta, cls]) => spine(pid, meta, cls)));
   // idle: leaderboard
-  const b = $('#board'); b.replaceChildren();
   const all = S.order.flatMap(pid => S.players[pid].items.filter(i => i.status === 'played' && i.reacts > 0).map(i => ({ name: S.players[pid].name, ...i })));
   all.sort((a, c) => c.reacts - a.reacts);
-  if (all.length) {
-    b.append(h('div', { class: 'osd', style: 'opacity:.7' }, 'Most reacted so far'));
-    all.slice(0, 3).forEach((it, i) => b.append(h('div', { class: 'osd' }, (i + 1) + '. ' + it.name + ' · ' + PNAME[it.platform] + ' · ' + it.reacts + ' ♥')));
-  }
+  const top = all.slice(0, 3).map((it, i) => (i + 1) + '. ' + it.name + ' · ' + PNAME[it.platform] + ' · ' + it.reacts + ' ♥');
+  setList($('#board'), JSON.stringify(top), () => top.length ? [h('div', { class: 'osd', style: 'opacity:.7' }, 'Most reacted so far'), ...top.map(t => h('div', { class: 'osd' }, t))] : []);
 }
 
 /* ---------- Playback ---------- */
@@ -304,6 +302,12 @@ function stopPlayback() {
   clearTimer();
   $('#frame').replaceChildren(); $('#frame').classList.remove('wide');
   hint(null);
+}
+// Progress bars move with transform (compositor only), never by changing their width
+function setBars(frac, withBreak) {
+  const t = 'scaleX(' + Math.max(0, Math.min(1, frac)).toFixed(4) + ')';
+  $('#tbar').style.transform = t; $('#stageBar').style.transform = t;
+  if (withBreak) $('#brkBar i').style.transform = t;
 }
 function pauseLbl(txt) {
   $('#btnPause .lbl').textContent = txt;
@@ -459,8 +463,7 @@ function renderBreakTick() {
   $('#brkHelp').textContent = hold ? 'Press Next ▸ when you’re ready'
     : brk.paused ? 'On hold · press Space (OK) to resume, Next ▸ to start now'
     : 'Next ▸ starts it now · Space (OK) holds the countdown';
-  const pct = hold ? '0%' : Math.min(100, 100 - (brk.left / brk.total) * 100) + '%';
-  $('#tbar').style.width = pct; $('#stageBar').style.width = pct; $('#brkBar i').style.width = pct;
+  setBars(hold ? 0 : 1 - brk.left / brk.total, true);
   $('#brkTag').classList.toggle('blink', !brk.paused);
   pauseLbl(brk.paused ? 'Resume' : 'Hold');
 }
@@ -482,15 +485,14 @@ function startTimer(secs, token) {
   timer.iv = setInterval(() => {
     if (!timer || timer.token !== playToken) return clearTimer();
     if (!timer.paused) timer.left -= 0.25;
-    const pct = Math.max(0, 100 - (timer.left / timer.total) * 100) + '%';
-    $('#tbar').style.width = pct; $('#stageBar').style.width = pct;
+    setBars(1 - timer.left / timer.total);
     if (timer.left <= 0) advance('timer');
   }, 250);
   pauseLbl('Pause timer');
 }
 function clearTimer() {
   if (timer) clearInterval(timer.iv);
-  timer = null; $('#tbar').style.width = '0'; $('#stageBar').style.width = '0';
+  timer = null; setBars(0, true);
 }
 function togglePause() {
   if (brk) return toggleBreakPause();
@@ -584,8 +586,7 @@ async function playDirect(it, token) {
   v.addEventListener('error', () => { if (token === playToken) { v.remove(); directFallback(it, token, 'The video file didn’t play'); } });
   v.addEventListener('timeupdate', () => {
     if (token !== playToken || !v.duration) return;
-    const pct = (v.currentTime / v.duration * 100) + '%';
-    $('#tbar').style.width = pct; $('#stageBar').style.width = pct;
+    setBars(v.currentTime / v.duration);
   });
   v.addEventListener('pause', () => { if (token === playToken && !v.ended) pauseLbl('Resume'); });
   v.addEventListener('play', () => { if (token === playToken) pauseLbl('Pause'); });
@@ -874,23 +875,22 @@ function renderPhone() {
     $('#pNowFrom').textContent = st.now.mine ? 'Your reel! (' + PNAME[st.now.platform] + ')' : 'from ' + st.now.from;
   } else { $('#pNowLbl').textContent = 'On the TV'; $('#pNowFrom').textContent = st ? 'Nothing playing. Add a reel!' : 'Waiting…'; }
   $('#pPos').textContent = st && st.pos ? (st.pos === 'next round' ? 'Your next reel plays next round' : 'Your next reel: #' + st.pos + ' in this round') : '';
-  const ul = $('#pMine'); ul.replaceChildren();
   const items = [...(st ? st.mine : []), ...outbox.map(o => ({ ...o, status: 'sending' }))];
-  items.slice().reverse().forEach((it, i) => {
+  setList($('#pMine'), JSON.stringify(items.map(i => [i.id, i.url, i.status])), () => { const ul = []; items.slice().reverse().forEach((it, i) => {
     const label = { queued: 'waiting', playing: 'on TV', played: 'shown', sending: 'sending…' }[it.status];
-    ul.append(h('li', { class: 'mytape' },
+    ul.push(h('li', { class: 'mytape' },
       h('a', { href: it.url, target: '_blank', rel: 'noopener' }, 'Tape ' + (items.length - i) + ' · ' + PNAME[it.platform],
         h('small', null, it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38))),
       h('span', { class: 'end' }, h('span', { class: 'tag ' + it.status }, label),
         it.status === 'queued' ? h('button', { type: 'button', class: 'key small', onclick: () => psend({ t: 'remove', id: it.id }) }, 'Remove') : null,
         it.status === 'sending' ? h('button', { type: 'button', class: 'key small', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null)));
-  });
+  }); return ul; });
   $('#pMineEmpty').classList.toggle('hidden', items.length > 0);
   // collapsed summary: how many, and what's happening with them
   const n = k => items.filter(i => i.status === k).length;
   $('#tapesSum').textContent = [items.length || 'none', n('sending') && n('sending') + ' sending', n('queued') && n('queued') + ' waiting', n('playing') && 'on TV'].filter(Boolean).join(' · ');
-  const pl = $('#pPlayers'); pl.replaceChildren();
-  (st ? st.players : []).forEach((p, i) => pl.append(h('li', { class: 'spine' + (p.online ? '' : ' off'), style: '--c:' + STRIPES[i % STRIPES.length] },
+  const players = st ? st.players : [];
+  setList($('#pPlayers'), JSON.stringify(players), () => players.map((p, i) => h('li', { class: 'spine' + (p.online ? '' : ' off'), style: '--c:' + STRIPES[i % STRIPES.length] },
     h('i'), h('span', { class: 'lbl' }, p.name + (p.me ? ' (you)' : '')), h('span', { class: 'meta' }, (p.online ? '' : 'Offline · ') + p.queued + ' waiting'))));
 }
 
