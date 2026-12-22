@@ -280,7 +280,12 @@ body[data-screen=host]{overflow:hidden}
 #osdTime{contain:layout paint}
 /* while watching (controls hidden) the sides dim; each new reel shows them fully for a moment.
    A dark scrim fades over them; the text itself never changes opacity (avoids text flicker in Firefox). */
-.osd-col::after,.rail::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:#060508;opacity:0;transition:opacity 1.2s ease}
+.osd-col::after,.rail::after{content:"";position:absolute;inset:0 0 2vh 0;z-index:2;pointer-events:none;background:#060508;opacity:0;transition:opacity 1.2s ease}
+/* (the scrim stops short of the bottom edge so it can never sit over the progress bar) */
+/* landscape video / narrow window: the header sits over the picture, so it fades out completely instead of being dimmed */
+#stage:has(#frame.wide) .osd-col::after{display:none}
+#stage:has(#frame.wide) .osd-col{transition:opacity .8s ease}
+#host.calm #stage:has(#frame.wide) .osd-col{opacity:0}
 #host.calm .osd-col::after,#host.calm .rail::after{opacity:.55}
 #upNext{display:grid;gap:1.1vh;list-style:none;margin:0;padding:0}
 #upNext .spine{height:4.8vh;gap:1vw}
@@ -297,11 +302,11 @@ body[data-screen=host]{overflow:hidden}
 #stage:has(#frame.wide) .rail{display:none}
 #stage:has(#frame.wide) .osd-col{width:auto;bottom:auto;padding:3vh 3vw;background:linear-gradient(rgba(0,0,0,.55),transparent);right:0}
 #stage:has(#frame.wide) #osdTime{display:none}
-@media (max-aspect-ratio:5/4){.rail{display:none}.osd-col{width:auto;bottom:auto;right:0;padding:3vh 4vw;background:linear-gradient(rgba(0,0,0,.6),transparent)}#osdTime{display:none}}
+@media (max-aspect-ratio:5/4){.rail{display:none}.osd-col{width:auto;bottom:auto;right:0;padding:3vh 4vw;background:linear-gradient(rgba(0,0,0,.6),transparent);transition:opacity .8s ease}#osdTime{display:none}.osd-col::after{display:none}#host.calm .osd-col{opacity:0}}
 /* messages on the TV */
 #hint{position:absolute;left:50%;bottom:15vh;transform:translateX(-50%);z-index:8;max-width:80%;text-align:center;
   font:3vh/1.15 VT323;letter-spacing:.04em;text-transform:uppercase;color:var(--osd);background:rgba(10,8,14,.85);padding:1.2vh 2vw;border-left:.7vh solid var(--s5)}
-#stageBar{position:absolute;left:0;bottom:0;height:.7vh;background:var(--s5);z-index:7;width:100%;transform:scaleX(0);transform-origin:left;box-shadow:0 0 12px var(--s5)}
+#stageBar{position:absolute;left:0;bottom:0;height:.7vh;background:var(--s5);z-index:7;width:100%;transform:scaleX(0);transform-origin:left}
 .floaty{position:absolute;bottom:10vh;font-size:7vh;z-index:7;pointer-events:none;animation:rise 2.6s ease-out forwards;text-align:center;line-height:1}
 .floaty small{display:block;margin-top:.6vh;font:2.4vh VT323;letter-spacing:.06em;text-transform:uppercase;color:var(--osd);background:rgba(0,0,0,.6);padding:.2vh .6vw}
 @keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-4vh) scale(1.1)}100%{transform:translateY(-60vh) scale(1);opacity:0}}
