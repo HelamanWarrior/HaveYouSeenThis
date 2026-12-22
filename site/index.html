@@ -360,7 +360,8 @@ body.tv #deck{bottom:4vh}
 #shareCard small{display:block;margin-top:12px;color:var(--mute);font-size:13px}
 #addForm{display:flex;gap:10px}
 #addForm .key{min-width:84px}
-#addbox .key.wide{margin-top:14px}
+#addbox .key.paste{margin-top:14px;flex-direction:row;gap:10px;min-height:52px;padding:0 16px}
+#addbox .key.paste .glyph{font-size:18px}
 #shareHint{display:block;margin-top:12px;color:var(--mute);font-size:13px}
 .mytapes{list-style:none;margin:0;padding:0;display:grid;gap:9px}
 .fold summary{list-style:none;display:flex;align-items:center;gap:8px;padding:12px 12px;border-radius:12px;cursor:pointer;user-select:none;
@@ -601,7 +602,7 @@ body[data-screen=host] #toast::before{display:none}
           <input id="linkIn" class="inset" inputmode="url" autocomplete="off" placeholder="Paste a reel link" aria-label="Reel link">
           <button type="submit" class="key hot"><span class="glyph">●</span>Add</button>
         </form>
-        <button type="button" class="key wide" id="btnPaste"><span class="glyph">⎘</span>Paste from clipboard</button>
+        <button type="button" class="key cream wide paste" id="btnPaste"><span class="glyph">⎘</span>Paste from clipboard</button>
         <small id="shareHint">In Instagram, TikTok or YouTube tap Share, then Copy link, and paste it here.</small>
       </div>
 
