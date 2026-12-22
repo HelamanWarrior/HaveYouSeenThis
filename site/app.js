@@ -110,7 +110,7 @@ let lastEnd = 0;          // when the last reel finished with nothing queued
 
 function freshState(code) {
   return { code, created: Date.now(), players: {}, order: [], round: [], roundNo: 0, lastPid: null, now: null,
-    settings: { igSecs: 45, igWin: false, anySkip: true, gapSecs: 10 } };
+    settings: { igSecs: 45, igWin: false, anySkip: true, gapSecs: 10, reactions: true } };
 }
 const saveHost = () => store.set('host', S);
 const pendingItem = pid => S.players[pid]?.items.find(i => i.status === 'queued');
@@ -145,6 +145,8 @@ function startHost(resume) {
   // Self-hosted: reels download and play to the end, so the Instagram embed settings don't apply
   for (const id of ['#igSecsRow', '#igWinRow']) if (MEDIA) $(id).classList.add('hidden');
   $('#igSecs').value = String(S.settings.igSecs); $('#igWin').checked = S.settings.igWin; $('#anySkip').checked = S.settings.anySkip;
+  if (S.settings.reactions == null) S.settings.reactions = true; // rooms saved before this setting existed
+  $('#reactOn').checked = S.settings.reactions;
   saveHost(); renderHost(); openHostPeer(0); pokeDeck();
   for (const pid of S.order) for (const it of S.players[pid].items) if (it.status === 'queued') prefetchMedia(it);
   try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch {}
@@ -208,6 +210,7 @@ function onHostMsg(conn, d) {
     const i = P.items.findIndex(x => x.id === d.id && x.status === 'queued');
     if (i >= 0) { P.items.splice(i, 1); broadcast(); }
   } else if (d.t === 'react') {
+    if (!S.settings.reactions) return send(pid, { t: 'toast', msg: 'The host turned reactions off' });
     const e = ['😂', '🔥', '😮', '💀', '❤️'].includes(d.e) ? d.e : null; if (!e) return;
     floaty(e, P.name);
     if (S.now) { const it = findItem(S.now.pid, S.now.id); if (it && S.now.pid !== pid) it.reacts++; saveHost(); }
@@ -233,6 +236,7 @@ function stateFor(pid) {
     now: nowIt ? { from: nowP.name, platform: nowIt.platform, mine: S.now.pid === pid } : null,
     brk: brk ? { from: S.players[brk.pid]?.name || '', mine: brk.pid === pid, left: brk.total < 0 || brk.paused ? null : brk.left } : null,
     pos,
+    reactions: S.settings.reactions !== false,
     players: S.order.map(q => ({ name: S.players[q].name, me: q === pid, online: conns.has(q),
       queued: S.players[q].items.filter(i => i.status === 'queued').length })),
     mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status })) : []
@@ -800,6 +804,7 @@ let phoneTick = null;
 function renderPhone() {
   const st = lastState;
   clearTimeout(phoneTick);
+  $('#reacts').classList.toggle('hidden', !!st && st.reactions === false);
   if (st && st.brk) {
     const left = st.brk.left == null ? null : Math.max(0, Math.ceil(st.brk.left - (Date.now() - st._rx) / 1000));
     $('#pNowLbl').textContent = 'Break · talk about that one';
@@ -883,6 +888,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     if (k && S) for (const pid of S.order) for (const it of S.players[pid].items) if (it.status === 'queued') prefetchMedia(it);
   });
   $('#anySkip').addEventListener('change', e => { S.settings.anySkip = e.target.checked; saveHost(); });
+  $('#reactOn').addEventListener('change', e => { S.settings.reactions = e.target.checked; broadcast(); toast(e.target.checked ? 'Reactions on' : 'Reactions off'); });
   $('#btnEnd').addEventListener('click', () => { store.del('host'); try { peer && peer.destroy(); } catch {} location.href = BASE; });
   document.addEventListener('keydown', e => {
     if ($('#host').classList.contains('hidden')) return;
