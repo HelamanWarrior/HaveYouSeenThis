@@ -116,17 +116,38 @@ const saveHost = () => store.set('host', S);
 const pendingItem = pid => S.players[pid]?.items.find(i => i.status === 'queued');
 const findItem = (pid, id) => S.players[pid]?.items.find(i => i.id === id);
 
-// Fair order: shuffled rounds, one reel per person per round.
+// Fair order: a fixed rotation (round robin). After someone's turn, it passes to the next person in the
+// rotation who has a reel waiting; people without one are skipped. So between two of your reels, everyone
+// else with a reel waiting gets exactly one turn. A round is one full lap of the rotation.
+function rotation() {
+  if (!S.rot) S.rot = S.order.slice();          // rooms saved before the rotation existed
+  return S.rot;
+}
+// New people join at the end of the current lap (just before whoever is playing / played last),
+// so they never jump ahead of people already waiting
+function joinRotation(pid) {
+  const rot = rotation(); if (rot.includes(pid)) return;
+  const anchor = S.now ? S.now.pid : brk ? brk.pid : S.lastPid;
+  const at = anchor != null ? rot.indexOf(anchor) : -1;
+  if (at < 0) rot.push(pid); else rot.splice(at, 0, pid);
+}
 function pickNext() {
-  for (let pass = 0; pass < 2; pass++) {
-    while (S.round.length) { const pid = S.round.shift(); if (pendingItem(pid)) return pid; }
-    const ready = S.order.filter(pid => pendingItem(pid));
-    if (!ready.length) return null;
-    shuffle(ready);
-    if (ready.length > 1 && ready[0] === S.lastPid) [ready[0], ready[1]] = [ready[1], ready[0]];
-    S.round = ready; S.roundNo++;
+  const rot = rotation(), n = rot.length;
+  const from = S.lastPid != null ? rot.indexOf(S.lastPid) : -1;
+  for (let k = 1; k <= n; k++) {
+    const pid = rot[(from + k) % n];
+    if (pendingItem(pid)) { if (!S.roundNo || from + k >= n) S.roundNo++; return pid; }
   }
   return null;
+}
+// Who plays after the current reel, in order (each person once, with their next reel)
+function upcoming() {
+  const rot = rotation(), n = rot.length, out = [];
+  if (brk && !S.now) out.push(brk.pid);           // the break is already showing who's next
+  const anchor = S.now ? S.now.pid : brk ? brk.pid : S.lastPid;
+  const from = anchor != null ? rot.indexOf(anchor) : -1;
+  for (let k = 1; k <= n; k++) { const pid = rot[(from + k + n) % n]; if (!out.includes(pid) && pendingItem(pid)) out.push(pid); }
+  return out;
 }
 
 function startHost(resume) {
@@ -189,7 +210,7 @@ function onHostMsg(conn, d) {
     const pid = String(d.pid || '').slice(0, 40); if (!pid) return;
     const name = String(d.name || 'Someone').trim().slice(0, 20) || 'Someone';
     conn.pid = pid; conns.set(pid, conn);
-    if (!S.players[pid]) { S.players[pid] = { name, items: [] }; S.order.push(pid); }
+    if (!S.players[pid]) { S.players[pid] = { name, items: [] }; S.order.push(pid); joinRotation(pid); }
     S.players[pid].name = name;
     broadcast(); return;
   }
@@ -241,7 +262,7 @@ function stateFor(pid) {
   const nowP = S.now && S.players[S.now.pid];
   const nowIt = S.now && findItem(S.now.pid, S.now.id);
   let pos = null;
-  if (P && pendingItem(pid)) { const i = S.round.indexOf(pid); pos = i >= 0 ? i + 1 : 'next round'; }
+  if (P && pendingItem(pid)) { const i = upcoming().indexOf(pid); pos = i >= 0 ? i + 1 : null; }
   return {
     t: 'state', code: S.code,
     now: nowIt ? { from: nowP.name, platform: nowIt.platform, mine: S.now.pid === pid } : null,
@@ -284,15 +305,11 @@ function renderHost() {
   $('#idleSub').textContent = S.order.length ? 'Share another reel to keep it going' : 'Scan with your phone camera, then share a reel';
 
   // right rail: on air + up next, as tape spines
-  const order = []; const seen = new Set();
-  for (const pid of S.round) if (!seen.has(pid) && pendingItem(pid)) { seen.add(pid); order.push(pid); }
-  let label = 'Up next';
-  if (!order.length) { for (const pid of S.order) if (pendingItem(pid)) order.push(pid); if (order.length) label = 'Next round · shuffled'; }
-  if ($('#upLbl').textContent !== label) $('#upLbl').textContent = label;
-  const thisRound = label === 'Up next';
+  const order = upcoming();
+  if ($('#upLbl').textContent !== 'Up next') $('#upLbl').textContent = 'Up next';
   const rows = [];   // [pid, meta, class] or [null, text]
   if (nowIt) rows.push([S.now.pid, '▶ Now', 'now']);
-  order.slice(0, 4).forEach((pid, i) => rows.push([pid, (!thisRound ? '' : i === 0 ? 'Next · ' : '#' + (i + 1) + ' · ') + waiting(pid) + ' waiting', conns.has(pid) ? '' : 'off']));
+  order.slice(0, 4).forEach((pid, i) => rows.push([pid, (i === 0 ? 'Next · ' : '#' + (i + 1) + ' · ') + waiting(pid) + ' waiting', conns.has(pid) ? '' : 'off']));
   if (order.length > 4) rows.push([null, '+' + (order.length - 4) + ' more']);
   if (!nowIt && !order.length) rows.push([null, 'Nobody has reels waiting']);
   setList($('#upNext'), JSON.stringify(rows.map(r => [r[0] && S.players[r[0]].name, pcolor(r[0]), ...r])), () => rows.map(([pid, meta, cls]) =>
@@ -921,8 +938,8 @@ function sendOverlay(kind, st, msg) {
     $('#sendTick').textContent = '✓'; $('#sendBig').textContent = 'Sent!';
     const it = st && st.mine.find(i => i.id === lastSharedId);
     $('#sendSmall').textContent = it && it.status === 'playing' ? 'It’s on the TV right now'
-      : st && st.pos === 'next round' ? 'In the queue for the next round'
-      : st && st.pos ? 'In the queue · your next turn is #' + st.pos + ' this round' : 'In the queue';
+      : st && st.pos === 1 ? 'In the queue · you’re up next'
+      : st && st.pos ? 'In the queue · you’re #' + st.pos + ' in line' : 'In the queue';
     overlayT = setTimeout(() => o.classList.add('hidden'), 2200);
   } else {
     $('#sendTick').textContent = '!'; $('#sendBig').textContent = 'Not added'; $('#sendSmall').textContent = msg || '';
@@ -944,7 +961,7 @@ function renderPhone() {
     $('#pNowLbl').textContent = 'On the TV now';
     $('#pNowFrom').textContent = st.now.mine ? 'Your reel! (' + PNAME[st.now.platform] + ')' : 'from ' + st.now.from;
   } else { $('#pNowLbl').textContent = 'On the TV'; $('#pNowFrom').textContent = st ? 'Nothing playing. Add a reel!' : 'Waiting…'; }
-  $('#pPos').textContent = st && st.pos ? (st.pos === 'next round' ? 'Your next reel plays next round' : 'Your next reel: #' + st.pos + ' in this round') : '';
+  $('#pPos').textContent = st && st.pos ? (st.pos === 1 ? 'Your reel is up next' : 'Your next reel: #' + st.pos + ' in line') : '';
   // All tapes: everyone's reels (your own still-sending ones first); older TVs only send your own
   const myPi = st && st.players ? st.players.findIndex(p => p.me) : 0;
   const items = [...outbox.map(o => ({ ...o, status: 'sending', mine: true, pi: myPi })),
