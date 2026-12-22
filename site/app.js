@@ -827,6 +827,9 @@ function renderPhone() {
         it.status === 'sending' ? h('button', { type: 'button', class: 'key small', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null)));
   });
   $('#pMineEmpty').classList.toggle('hidden', items.length > 0);
+  // collapsed summary: how many, and what's happening with them
+  const n = k => items.filter(i => i.status === k).length;
+  $('#tapesSum').textContent = [items.length || 'none', n('sending') && n('sending') + ' sending', n('queued') && n('queued') + ' waiting', n('playing') && 'on TV'].filter(Boolean).join(' · ');
   const pl = $('#pPlayers'); pl.replaceChildren();
   (st ? st.players : []).forEach((p, i) => pl.append(h('li', { class: 'spine' + (p.online ? '' : ' off'), style: '--c:' + STRIPES[i % STRIPES.length] },
     h('i'), h('span', { class: 'lbl' }, p.name + (p.me ? ' (you)' : '')), h('span', { class: 'meta' }, (p.online ? '' : 'Offline · ') + p.queued + ' waiting'))));
@@ -932,6 +935,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   $('#sendOk').addEventListener('click', () => $('#sendOverlay').classList.add('hidden'));
   $('#reacts').addEventListener('click', e => { const b = e.target.closest('button[data-e]'); if (b) psend({ t: 'react', e: b.dataset.e }); });
   $('#pSkip').addEventListener('click', () => psend({ t: 'skip' }));
+  // "Your tapes" stays the way you left it (closed by default)
+  $('#tapesBox').open = store.get('tapesOpen', false);
+  $('#tapesBox').addEventListener('toggle', () => store.set('tapesOpen', $('#tapesBox').open));
 
   // native app hooks
   window.__hystKey = k => { if (!S) return; pokeDeck(); if (k === 'next') { if (Date.now() - lastAdvance > 600) advance('remote'); } else if (k === 'pause') togglePause(); };
