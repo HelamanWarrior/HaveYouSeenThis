@@ -309,6 +309,34 @@ body[data-screen=host]{overflow:hidden}
 .card.out .q{width:22vh;line-height:0}.card.out .q svg{width:100%;height:auto}
 .card.out small{color:#6a5d43!important;font-size:1.6vh}
 .card.out button{margin-top:1vh}
+/* ---------- transitions ----------
+   ■ STOP: the reel that ended freezes (#ghost) with a tracking band; then the break / "tape's out"
+   screen fades in over it (the freeze-frame stays, blurred, behind "tape's out"), or it fades away
+   and the next reel enters with a wobble and a ▶ PLAY flash. Only transforms and opacity animate. */
+#ghost{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;transition:opacity .45s ease}
+#ghost .gbox{position:relative;height:100%;aspect-ratio:9/16;max-width:100%;overflow:hidden;background:#000;transition:filter 1s ease,transform 1.2s ease,opacity 1s ease}
+#ghost .gbox.wide{aspect-ratio:auto;width:100%}
+#ghost video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#ghost .track{position:absolute;left:0;right:0;top:0;height:16%;opacity:.9;transform:translateY(-110%);animation:roll .6s linear forwards;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.4) 0 2px,rgba(0,0,0,.3) 2px 3px,rgba(255,255,255,.12) 3px 5px)}
+@keyframes roll{to{transform:translateY(650%)}}
+#ghost .stopcard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:7vh;letter-spacing:.1em;padding:1vh 2.2vw;background:rgba(0,0,0,.6);white-space:nowrap;transition:opacity .4s}
+#ghost.frozen .gbox{filter:blur(18px) brightness(.5);transform:scale(1.06)}
+#ghost.frozen .stopcard,#ghost.frozen .track{opacity:0}
+#ghost.out{opacity:0}
+#idle.over-ghost{background:rgba(6,5,9,.55)}
+#host.screen-on .osd-col,#host.screen-on .rail{opacity:0;transition:opacity .5s ease .6s}
+#idle.late,#break.late{animation:fadein .5s ease .6s both}
+@keyframes fadein{from{opacity:0}}
+#frame.enter{animation:tapein .55s steps(6) both}
+@keyframes tapein{0%{opacity:.15;transform:translateX(-2.5%) skewX(-4deg)}35%{opacity:.85;transform:translateX(1.6%) skewX(1deg)}65%{transform:translateX(-.6%) skewX(2deg)}100%{opacity:1;transform:none}}
+#playFlash{position:absolute;z-index:5;top:6vh;left:50%;transform:translateX(-50%);font-size:6vh;letter-spacing:.1em;padding:.6vh 1.8vw;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;white-space:nowrap}
+#playFlash.show{animation:flash 1.3s ease both}
+@keyframes flash{0%{opacity:0}12%{opacity:1}75%{opacity:1}100%{opacity:0}}
+.lite #ghost .track{display:none}
+.lite #ghost.frozen .gbox{filter:none;transform:none;opacity:.3}
+.lite #frame.enter{animation:fadein .35s ease both}
+
 /* screens over the stage: scanlines on these only (never over the video) */
 #idle,#break{position:absolute;inset:0;z-index:6}
 #idle::after,#break::after{content:"";position:absolute;inset:0;pointer-events:none;
@@ -536,6 +564,7 @@ body[data-screen=host] #toast::before{display:none}
       <ol id="upNext"></ol>
     </aside>
 
+    <div id="playFlash" class="osd" aria-hidden="true">▶ Play</div>
     <div id="hint" class="hidden"></div>
     <div id="stageBar"></div>
 

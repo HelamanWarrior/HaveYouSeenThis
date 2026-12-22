@@ -254,6 +254,8 @@ function renderHost() {
   if (!S) return;
   const nowIt = S.now && findItem(S.now.pid, S.now.id);
   $('#idle').classList.toggle('hidden', !!nowIt || !!brk);
+  if (nowIt || brk) $('#idle').classList.remove('late', 'over-ghost');
+  $('#host').classList.toggle('screen-on', !nowIt);   // idle/break screen up: side columns step back
   if (nowIt) {
     $('#roundLbl').textContent = 'Round ' + S.roundNo;
     $('#nowFrom').textContent = 'From ' + S.players[S.now.pid].name;
@@ -307,7 +309,7 @@ function pauseLbl(txt) {
   $('#btnPause .lbl').textContent = txt;
   const paused = /^resume/i.test(txt);
   $('#btnPause').classList.toggle('on', paused);
-  $('#osdState').replaceChildren(paused ? h('span', { class: 'blink' }, h('i', { class: 'pz' }), ' Pause') : '▶ Play');
+  if (S && S.now) $('#osdState').replaceChildren(paused ? h('span', { class: 'blink' }, h('i', { class: 'pz' }), ' Pause') : '▶ Play');
 }
 function hint(txt) { const el = $('#hint'); el.classList.toggle('hidden', !txt); if (txt) el.textContent = txt; }
 
@@ -320,25 +322,81 @@ function advance(reason) {
     if (it) { it.status = 'played'; prev = { name: S.players[S.now.pid].name, reacts: it.reacts || 0 }; }
     S.lastPid = S.now.pid;
   }
+  const ghost = S.now ? stopCard() : null; // freeze the reel that just ended, show ■ STOP
   stopPlayback();
   const pid = pickNext();
-  if (!pid) { if (prev) lastEnd = Date.now(); S.now = null; broadcast(); return; }
+  if (!pid) { if (prev) lastEnd = Date.now(); S.now = null; broadcast(); if (ghost) ghostTo('idle'); return; }
   const it = pendingItem(pid);
   // A break after each reel (time to talk about it); the next one downloads meanwhile
   const gap = S.settings.gapSecs;
-  if (prev && gap !== 0) return startBreak(pid, it, prev);
+  if (prev && gap !== 0) { startBreak(pid, it, prev); if (ghost) ghostTo('break'); return; }
   // A reel shared shortly after the queue ran dry still waits out the rest of the break
   const since = (Date.now() - lastEnd) / 1000, win = gap > 0 ? gap : 60;
   if (reason === 'new' && gap !== 0 && since < win) return startBreak(pid, it, null, gap > 0 ? gap - since : -1);
-  playItem(pid, it);
+  playItem(pid, it, ghost ? STOP_MS : 0);
+  if (ghost) ghostTo('play');
 }
-function playItem(pid, it) {
+function playItem(pid, it, enterDelay = 0) {
   it.status = 'playing'; S.now = { pid, id: it.id };
+  dropFrozen();            // a frozen frame behind "Tape's out" goes away
   broadcast();
   startClock();
   pauseLbl('Pause');
   showSides();
   play(it);
+  enterPlay(enterDelay);
+}
+
+/* ---------- Transitions: ■ STOP end card, freeze-frame, ▶ PLAY entrance ---------- */
+const STOP_MS = 650;
+let ghostT = [];
+// Move the paused video (it keeps its last frame) into a layer above the stage, with ■ STOP over it
+function stopCard() {
+  dropGhost();
+  const box = h('div', { class: 'gbox' + ($('#frame').classList.contains('wide') ? ' wide' : '') });
+  const v = $('#frame video');
+  if (v) { try { v.pause(); } catch {} box.append(v); }
+  box.append(h('i', { class: 'track' }), h('div', { class: 'stopcard osd' }, '■ Stop'));
+  const g = h('div', { id: 'ghost' }, box);
+  $('#stage').append(g);
+  $('#osdState').textContent = '■ Stop';
+  return g;
+}
+// What happens to the frozen frame once ■ STOP has shown
+function ghostTo(next) {
+  const g = $('#ghost'); if (!g) return;
+  const later = (fn, ms) => ghostT.push(setTimeout(fn, ms));
+  if (next === 'idle') {
+    $('#idle').classList.add('late', 'over-ghost');                 // "Tape's out" fades in over it
+    later(() => g.classList.add('frozen'), STOP_MS);                 // last frame stays, dimmed and blurred
+  } else if (next === 'break') {
+    $('#break').classList.add('late');                               // blue screen fades in over it
+    later(() => dropGhost(), STOP_MS + 700);
+  } else {
+    later(() => g.classList.add('out'), STOP_MS);                    // fade away, the next reel enters
+    later(() => dropGhost(), STOP_MS + 450);
+  }
+}
+function dropFrozen() {                                               // fade the freeze-frame out gently
+  const g = $('#ghost'); if (!g || !g.classList.contains('frozen')) return;
+  g.id = ''; g.classList.add('out'); setTimeout(() => { const v = g.querySelector('video'); if (v) v.removeAttribute('src'); g.remove(); }, 450);
+}
+function dropGhost() {
+  const g = $('#ghost'); if (!g) return;
+  ghostT.forEach(clearTimeout); ghostT = [];
+  const v = g.querySelector('video'); if (v) { v.removeAttribute('src'); try { v.load(); } catch {} }
+  g.remove();
+}
+// ▶ PLAY: the new reel comes in with a short tracking wobble
+let enterT = null;
+function enterPlay(delay) {
+  const f = $('#frame'), flash = $('#playFlash');
+  clearTimeout(enterT);
+  f.classList.remove('enter'); flash.classList.remove('show');
+  enterT = setTimeout(() => {
+    void f.offsetWidth; f.classList.add('enter');
+    void flash.offsetWidth; flash.classList.add('show');
+  }, delay);
 }
 // "SP 0:00:12" on-screen timecode: the video's own time, or time since the reel started
 let clockIv = null, clockT0 = 0;
@@ -354,6 +412,7 @@ function startClock() {
 /* ---------- Break between reels ---------- */
 function startBreak(pid, it, prev, secs) {
   S.now = null;
+  dropFrozen();
   const total = S.settings.gapSecs; // seconds, or -1 = until the host presses Next
   brk = { pid, id: it.id, total, left: secs ?? total, paused: false, prev, token: ++playToken };
   prefetchMedia(it);
@@ -371,7 +430,7 @@ function startBreak(pid, it, prev, secs) {
 function endBreak() {
   const b = brk; if (!b) return;
   clearInterval(b.iv); brk = null;
-  $('#break').classList.add('hidden'); clearTimer();
+  $('#break').classList.add('hidden'); $('#break').classList.remove('late'); clearTimer();
   // The reel picked for next may have been removed in the meantime
   let pid = b.pid, it = findItem(b.pid, b.id);
   if (!it || it.status !== 'queued') { it = pendingItem(b.pid); if (!it) { pid = pickNext(); it = pid && pendingItem(pid); } }
