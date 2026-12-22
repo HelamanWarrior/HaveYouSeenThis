@@ -1,0 +1,72 @@
+# HaveYouSeenThis, self-hosted behind SWAG (or any reverse proxy).
+#   docker compose up -d --build
+# Point SWAG at http://haveyouseenthis:80 (see deploy/swag/haveyouseenthis.subdomain.conf).
+# Only the reverse proxy's 80/443 need to be reachable; nothing else is exposed.
+
+services:
+  haveyouseenthis:
+    build: .
+    image: haveyouseenthis:latest
+    container_name: haveyouseenthis
+    restart: unless-stopped
+    depends_on:
+      - relay
+      - media
+    volumes:
+      - media-cache:/srv/media:ro
+    networks:
+      - default
+      - swag
+    # Uncomment to test locally without SWAG: http://<server>:8080
+    # ports:
+    #   - "8080:80"
+
+  # Passes messages between the TV and phones over WebSockets (reached via /relay).
+  # Only small JSON messages.
+  relay:
+    build: ./relay
+    image: haveyouseenthis-relay:latest
+    container_name: haveyouseenthis-relay
+    restart: unless-stopped
+    # Abuse limits per client IP: only this site may connect, wrong room codes and new room codes
+    # are rate limited. Defaults are fine; uncomment to override.
+    # environment:
+    #   - ALLOWED_ORIGINS=https://other-domain.example   # extra sites allowed to use the relay
+    #   - MAX_FAILED_JOINS=10      # distinct wrong room codes per IP per minute
+    #   - MAX_ROOM_IDS=10          # distinct room codes one IP may open per hour
+    #   - MAX_SOCKETS_PER_IP=60
+    networks:
+      - default
+
+  # Downloads Instagram/Facebook/Pinterest/YouTube videos (yt-dlp + ffmpeg) so the TV plays them full screen.
+  # Files are cached for 24 h; nginx above serves them from the shared volume.
+  media:
+    build: ./media
+    image: haveyouseenthis-media:latest
+    container_name: haveyouseenthis-media
+    restart: unless-stopped
+    environment:
+      # Required: only the TV may request downloads. Put HYST_HOST_KEY=<long random string> in .env
+      # (openssl rand -hex 24), then open the TV once with https://<your site>/?tv=1&key=<that key>
+      - HOST_KEY=${HYST_HOST_KEY:?Set HYST_HOST_KEY in .env (e.g. openssl rand -hex 24)}
+      - YTDLP_AUTO_UPDATE=true    # update yt-dlp on every start (sites change often)
+      - CACHE_HOURS=24
+      - CACHE_MAX_MB=5000
+      - MAX_DURATION=600          # skip videos longer than 10 minutes
+    volumes:
+      - media-cache:/media
+      # Optional: Instagram often needs a login. Export cookies.txt from a browser signed in to
+      # Instagram/Facebook (Netscape format) and put it at ./cookies/cookies.txt
+      - ./cookies:/cookies:ro
+    networks:
+      - default
+
+volumes:
+  media-cache:
+
+networks:
+  default:
+  swag:
+    # The Docker network your SWAG container is on (check: docker network ls)
+    name: ${SWAG_NETWORK:-swag}
+    external: true

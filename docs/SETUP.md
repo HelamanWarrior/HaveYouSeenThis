@@ -107,6 +107,58 @@ before `app.js` in `site/index.html`:
 <script>window.HYST_PEER = { host: 'your-peer-server.example', port: 443, secure: true };</script>
 ```
 
+## Self-hosting with Docker (instead of Cloudflare)
+
+`docker-compose.yml` runs three containers:
+
+- `haveyouseenthis`: nginx serving `site/`, the only thing your reverse proxy talks to (port 80)
+- `relay`: a small WebSocket server at `/relay` that passes messages between the TV and the phones
+- `media`: downloads Instagram, Facebook, Pinterest and YouTube videos with [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+  as soon as they're sent, so the TV plays them as a plain full-screen video with sound that
+  moves on by itself when it ends. Files are cached for 24 hours. If a download fails, the TV
+  falls back to the platform's own player.
+
+**Host key.** Only the TV may ask the media service to download, so strangers can't use your
+server (and its cookies) as a downloader. Copy `.env.example` to `.env`, set `HYST_HOST_KEY` to a
+long random string (`openssl rand -hex 24`), and open the TV once with
+`https://<your site>/?tv=1&key=<that key>`. The key is remembered on that device and removed from
+the address bar. It can also be entered under **Settings ▸ Host key**. Phones never need it.
+Without a key, reels play in the platforms' own players.
+
+**Abuse limits.** The relay only accepts pages from your own site, and per client IP it limits
+connections, how many room codes can be opened, and joins to rooms that don't exist (so the
+4-letter codes can't be guessed by brute force). nginx adds per-IP rate limits on `/relay` and
+`/media/api/`. The real client IP is taken from the reverse proxy's `X-Forwarded-For`.
+
+**Instagram logins.** Public reels usually download signed out, but Instagram rate-limits
+anonymous requests and then asks for a login. If reels start falling back to the Instagram
+player, export a `cookies.txt` (Netscape format, e.g. with the "Get cookies.txt LOCALLY"
+browser extension) from a browser signed in to Instagram (and Facebook if needed), save it as
+`cookies/cookies.txt` next to `docker-compose.yml`, and run `docker compose restart media`.
+A spare account is a good idea. `docker logs haveyouseenthis-media` shows each download.
+yt-dlp updates itself on every container start; `docker compose restart media` picks up fixes.
+
+Self-hosted, the app doesn't use WebRTC. Messages go through the relay over the same HTTPS
+connection as the website, so it works on any network (guest Wi-Fi, mobile data, VPNs) with
+only ports 80/443 open.
+
+```bash
+SWAG_NETWORK=<your swag network> docker compose up -d --build
+```
+
+With SWAG, copy `deploy/swag/haveyouseenthis.subdomain.conf` into `/config/nginx/proxy-confs/`,
+add the subdomain to `SUBDOMAINS`, and restart SWAG. Any other reverse proxy just needs to forward
+`/` (including WebSocket upgrades) to `haveyouseenthis:80`.
+
+Point the Android apps at your domain with `hystSiteUrl` (see step 3), or press **Menu** on the TV remote.
+
+## Look and feel
+
+The interface uses the "Rewind" style: a modern take on VHS (see `site/styleguide.html`). Fonts are
+served from `site/fonts/` (no Google requests). On weak devices (4 or fewer CPU cores, 2 GB RAM or
+less, data saver or reduced motion) a **lite mode** switches on automatically: the same look without
+texture, glows and scanlines. Force it per device with `?lite=1` or `?lite=0` on the address.
+
 ## Working on the apps locally (optional)
 
 Open the `android/` folder in Android Studio and run `tv` on a TV emulator or `phone` on a phone.

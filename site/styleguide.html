@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HaveYouSeenThis · Style guide (Rewind)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@90..125,400..800&family=Bungee&family=Permanent+Marker&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   REWIND: a modern, physical take on VHS
+   Tape-black plastic, sleeve stripes, VCR on-screen display, cassette labels.
+   ===================================================================== */
+:root{
+  /* plastics */
+  --tape:#131016; --shell:#221e27; --shell-2:#2c2732; --shell-hi:#3b3542; --edge:#09070b;
+  /* paper + ink */
+  --cream:#f2e7d0; --cream-2:#e3d4b4; --rule:#c8b58e; --ink:#1d2b72; --ink-red:#b3242f;
+  /* sleeve stripes */
+  --s1:#ff8a1f; --s2:#f2384f; --s3:#d02a8b; --s4:#6c3cc2; --s5:#1fc4e6;
+  /* screens */
+  --osd:#f1f7ff; --vfd:#86faff; --vfd-dim:#1d4a50; --blue:#1d3fd8; --rec:#ff2f3c; --led:#5dff8a; --lcd:#b9c8a0; --lcd-ink:#26301c;
+  /* text */
+  --text:#efe8f3; --mute:#a99fb4;
+  --stripes:linear-gradient(180deg,var(--s1) 0 20%,var(--s2) 20% 40%,var(--s3) 40% 60%,var(--s4) 60% 80%,var(--s5) 80% 100%);
+  --noise:url("data:image/png;base64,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");
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{background:var(--tape)}
+body{margin:0;color:var(--text);font:400 16px/1.55 Archivo,system-ui,sans-serif;
+  background:var(--noise),radial-gradient(120% 70% at 50% 0,#2a2030 0,var(--tape) 900px) no-repeat,var(--tape)}
+.wrap{width:min(1180px,100% - 32px);margin:0 auto;padding:40px 0 120px}
+button{font:inherit;color:inherit;cursor:pointer}
+.mute{color:var(--mute)}
+code{font:20px VT323,monospace;color:var(--vfd)}
+
+/* ---------- section labels: like the "SIDE A" sticker on a tape ---------- */
+.sec{margin-top:72px;content-visibility:auto;contain-intrinsic-size:auto 600px}
+.sec-head{display:flex;align-items:baseline;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.sec-num{font:24px/1 VT323,monospace;color:var(--tape);background:var(--cream);padding:4px 10px 2px;border-radius:4px;box-shadow:0 2px 0 var(--rule)}
+.sec h2{font:400 clamp(22px,3vw,30px)/1 Bungee,sans-serif;margin:0;letter-spacing:.02em}
+.sec-note{flex-basis:100%;margin:2px 0 0;color:var(--mute);max-width:72ch}
+
+/* ---------- physical panels (plastic shells with screws) ---------- */
+.shell{contain:layout paint;position:relative;background:var(--noise),linear-gradient(180deg,var(--shell-2),var(--shell));border-radius:18px;padding:26px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -2px 0 rgba(0,0,0,.4),0 18px 40px -18px rgba(0,0,0,.8),0 2px 0 var(--edge)}
+.screws::before,.screws::after{content:"";position:absolute;top:12px;width:9px;height:9px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#8d8794,#3a3540 70%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)}
+.screws::before{left:12px}.screws::after{right:12px}
+.grid{display:grid;gap:22px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+
+/* =====================================================================
+   1. SLEEVE (hero / home screen)
+   ===================================================================== */
+.sleeve{position:relative;overflow:hidden;border-radius:22px;min-height:440px;padding:44px;display:grid;align-content:space-between;gap:28px;
+  background:var(--noise),linear-gradient(160deg,#1d1922,#0e0c11);box-shadow:0 30px 70px -30px #000,inset 0 0 0 1px rgba(255,255,255,.05)}
+.sleeve .band{position:absolute;right:-12%;top:-30%;width:62%;height:170%;background:var(--stripes);transform:rotate(24deg);opacity:.95;
+  box-shadow:-30px 0 60px rgba(0,0,0,.45)}
+.sleeve .band::after{content:"";position:absolute;inset:0;background:var(--noise)}
+.sleeve > *{position:relative}
+.spec{display:flex;gap:10px;flex-wrap:wrap;font:700 12px/1 Archivo;font-stretch:125%;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.spec b{color:var(--text);border:1.5px solid currentColor;border-radius:4px;padding:5px 7px}
+.logo{font:400 clamp(44px,8.4vw,104px)/.86 Bungee,sans-serif;margin:0;transform:skewX(-9deg);transform-origin:left;
+  background:linear-gradient(180deg,#ffffff 0%,#dfe3ea 40%,#6e7584 50%,#cfd5df 58%,#ffffff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 #0b090d) drop-shadow(0 10px 20px rgba(0,0,0,.6))}
+.logo small{display:block;font-size:.42em;letter-spacing:.04em}
+.tagline{font:500 clamp(18px,2.2vw,24px)/1.3 Archivo;font-stretch:90%;max-width:30ch;margin:18px 0 0}
+.hq{position:absolute;right:44px;bottom:44px;width:94px;height:94px;border-radius:50%;display:grid;place-items:center;text-align:center;
+  background:var(--cream);color:var(--tape);font:400 30px/0.9 Bungee;box-shadow:0 6px 0 var(--rule),0 16px 30px rgba(0,0,0,.5);transform:rotate(-12deg)}
+.hq span{display:block;font:800 9px/1.2 Archivo;font-stretch:125%;letter-spacing:.14em}
+.cta-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+
+/* =====================================================================
+   2. COLOR (tape spine swatches)
+   ===================================================================== */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.sw{border-radius:10px;overflow:hidden;background:var(--shell);box-shadow:0 2px 0 var(--edge),0 10px 20px -10px #000}
+.sw i{display:block;height:78px}
+.sw div{padding:10px 12px;font-size:13px}
+.sw b{display:block;font-weight:800;font-stretch:110%}
+.sw span{font:18px VT323,monospace;color:var(--mute)}
+
+/* =====================================================================
+   3. TYPE
+   ===================================================================== */
+.type-row{display:grid;grid-template-columns:150px 1fr;gap:18px;align-items:center;padding:18px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
+.type-row:last-child{border:0}
+.t-label{font:700 11px/1.3 Archivo;font-stretch:125%;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.t-display{font:400 clamp(30px,4vw,48px)/1 Bungee}
+.t-osd{font:clamp(30px,4vw,44px)/1 VT323,monospace;color:var(--osd);text-shadow:2px 0 rgba(255,40,90,.55),-2px 0 rgba(40,220,255,.55),0 0 12px rgba(200,230,255,.35)}
+.t-wide{font:800 18px/1.2 Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase}
+.t-body{font-size:17px;max-width:60ch}
+.t-marker{font:400 30px/1.1 "Permanent Marker",cursive;color:var(--ink);background:var(--cream);padding:8px 16px 10px;border-radius:4px;transform:rotate(-1.5deg);display:inline-block}
+
+/* =====================================================================
+   4. KEYS (piano-key transport buttons) + switches
+   ===================================================================== */
+.deck{display:flex;gap:10px;flex-wrap:wrap;padding:18px;border-radius:14px;background:linear-gradient(180deg,#141116,#1c1820);box-shadow:inset 0 3px 8px rgba(0,0,0,.7),inset 0 -1px 0 rgba(255,255,255,.05)}
+.key{position:relative;border:0;min-width:86px;height:64px;padding:18px 16px 10px;border-radius:8px 8px 12px 12px;
+  font:800 12px/1 Archivo;font-stretch:125%;letter-spacing:.14em;text-transform:uppercase;color:#e9e3ee;
+  background:linear-gradient(180deg,#4b4553,#2d2833 85%);
+  box-shadow:0 7px 0 #0f0c12,0 12px 18px -4px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -3px 6px rgba(0,0,0,.35);
+  transition:transform .07s,box-shadow .07s}
+.key .glyph{display:block;font-size:20px;letter-spacing:0;margin-bottom:6px}
+.key::before{content:"";position:absolute;top:8px;left:10px;width:7px;height:7px;border-radius:50%;background:#2a3a2e;box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
+.key.on::before{background:var(--led);box-shadow:0 0 8px var(--led),0 0 2px #fff inset}
+.key.rec.on::before{background:var(--rec);box-shadow:0 0 8px var(--rec)}
+.key:active,.key.on{transform:translateY(5px);box-shadow:0 2px 0 #0f0c12,0 4px 8px -2px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 4px rgba(0,0,0,.35)}
+.pz{display:inline-block;width:.7em;height:.8em;vertical-align:-.05em;background:linear-gradient(90deg,currentColor 0 35%,transparent 35% 65%,currentColor 65%)}
+.key.cream{color:var(--tape);background:linear-gradient(180deg,#fbf3e2,#d9c9a6 90%);box-shadow:0 7px 0 #9e8c66,0 12px 18px -4px rgba(0,0,0,.6),inset 0 1px 0 #fff}
+.key.cream:active,.key.cream.on{box-shadow:0 2px 0 #9e8c66,0 4px 8px -2px rgba(0,0,0,.6),inset 0 1px 0 #fff}
+.key.big{height:76px;min-width:240px;font-size:15px;padding:0 28px;display:inline-flex;align-items:center;justify-content:center;gap:12px}
+.key.big .glyph{margin:0;font-size:24px}
+.key.hot{color:#fff;background:linear-gradient(180deg,#ff6a3a,#e2274d 90%);box-shadow:0 7px 0 #8a1430,0 14px 24px -6px rgba(226,39,77,.55),inset 0 1px 0 rgba(255,255,255,.4)}
+.key.hot:active,.key.hot.on{box-shadow:0 2px 0 #8a1430,0 4px 10px -2px rgba(226,39,77,.5),inset 0 1px 0 rgba(255,255,255,.3)}
+.key:focus-visible{outline:3px solid var(--vfd);outline-offset:4px}
+
+/* slide switch (tape-speed style selector) */
+.slide{--n:6;--i:2;position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);padding:6px;border-radius:12px;
+  background:#0f0d12;box-shadow:inset 0 3px 8px rgba(0,0,0,.8),inset 0 -1px 0 rgba(255,255,255,.06);user-select:none}
+.slide button{position:relative;z-index:1;border:0;background:none;padding:14px 4px;font:800 12px/1 Archivo;font-stretch:120%;letter-spacing:.1em;color:var(--mute);text-transform:uppercase}
+.slide button[aria-pressed=true]{color:var(--tape)}
+.slide .thumb{position:absolute;top:6px;bottom:6px;left:calc(6px + (100% - 12px) / var(--n) * var(--i));width:calc((100% - 12px) / var(--n));border-radius:8px;
+  background:repeating-linear-gradient(90deg,transparent 0 5px,rgba(0,0,0,.12) 5px 6px),linear-gradient(180deg,#fff8ea,#cdbd99);
+  box-shadow:0 3px 0 #8e7d58,0 6px 12px rgba(0,0,0,.6),inset 0 1px 0 #fff;transition:left .22s cubic-bezier(.3,1.4,.5,1)}
+
+/* rocker switch */
+.rocker{display:inline-flex;align-items:center;gap:14px;cursor:pointer;user-select:none}
+.rocker input{position:absolute;opacity:0;pointer-events:none}
+.rocker .r{position:relative;flex:none;width:92px;height:50px;border-radius:10px;background:#0f0d12;box-shadow:inset 0 3px 8px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.06)}
+.rocker .r::before{content:"OFF";position:absolute;inset:5px;border-radius:7px;display:flex;align-items:center;justify-content:flex-end;padding:0 12px;
+  font:800 11px Archivo;font-stretch:125%;letter-spacing:.12em;color:#8f879a;
+  background:linear-gradient(90deg,#57505f 0%,#3a3442 48%,#25212a 52%,#2d2833 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 3px 6px rgba(0,0,0,.5)}
+.rocker input:checked + .r::before{content:"ON";justify-content:flex-start;color:var(--tape);
+  background:linear-gradient(90deg,#c9b991 0%,#e2d3b0 48%,#fff6e2 52%,#efe2c4 100%)}
+.rocker .led{width:9px;height:9px;border-radius:50%;background:#2a3a2e}
+.rocker input:checked ~ .led{background:var(--led);box-shadow:0 0 8px var(--led)}
+.rocker input:focus-visible + .r{outline:3px solid var(--vfd);outline-offset:3px}
+
+/* label-sticker text field */
+.sticker-field{display:block;max-width:420px}
+.sticker-field span{display:block;font:700 11px Archivo;font-stretch:125%;letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.sticker-field input{width:100%;border:0;border-radius:4px;padding:10px 16px 8px;font:400 28px/1.2 "Permanent Marker",cursive;color:var(--ink);
+  background:linear-gradient(var(--rule),var(--rule)) 16px calc(100% - 9px)/calc(100% - 32px) 1.5px no-repeat,var(--cream);
+  box-shadow:0 3px 0 var(--rule),0 10px 20px -8px rgba(0,0,0,.6);transform:rotate(-1deg)}
+.sticker-field input::placeholder{color:#b3a37f}
+.sticker-field input:focus{outline:3px solid var(--vfd);outline-offset:4px}
+
+/* =====================================================================
+   5. VFD display (room code)
+   ===================================================================== */
+.vfd{display:inline-grid;grid-template-columns:auto auto;gap:6px 18px;align-items:end;padding:18px 26px;border-radius:12px;
+  background:radial-gradient(120% 140% at 30% 0%,#0c2226,#040a0b 70%);box-shadow:inset 0 0 0 2px #000,inset 0 2px 14px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08)}
+.vfd .ch{font:24px/1 VT323;color:var(--vfd);opacity:.7}
+.vfd .code{font:clamp(64px,9vw,104px)/.8 VT323,monospace;letter-spacing:.12em;color:var(--vfd);text-shadow:0 0 6px var(--vfd),0 0 22px rgba(134,250,255,.45)}
+.vfd .code .ghost{position:absolute;color:var(--vfd-dim);text-shadow:none;z-index:-1}
+.vfd .ind{grid-column:1/-1;display:flex;gap:16px;font:18px/1 VT323;letter-spacing:.08em;color:var(--vfd-dim)}
+.vfd .ind .lit{color:var(--vfd);text-shadow:0 0 6px var(--vfd)}
+.vfd .ind .rec.lit{color:var(--rec);text-shadow:0 0 8px var(--rec)}
+
+/* =====================================================================
+   6. CASSETTE
+   ===================================================================== */
+.cassette{contain:layout paint;--w:340px;position:relative;width:var(--w);max-width:100%;aspect-ratio:187/103;border-radius:12px;padding:6%;
+  background:var(--noise),linear-gradient(180deg,#2f2a35,#17141b);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.5),0 4px 0 #08060a,0 22px 36px -14px rgba(0,0,0,.9)}
+.cassette .label{position:absolute;left:6%;right:6%;top:6%;height:44%;border-radius:4px;padding:4.5% 6% 0;overflow:hidden;
+  background:var(--cream);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.cassette .label::before{content:"";position:absolute;left:0;right:0;top:0;height:16%;background:var(--stripes);background-size:100% 100%;transform:scaleY(1);opacity:.95}
+.cassette .label b{position:relative;display:block;margin-top:3%;padding-bottom:1%;border-bottom:1.5px solid var(--rule);font:400 calc(var(--w) * .075)/1.05 "Permanent Marker";color:var(--ink);transform:rotate(-2deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cassette .label small{position:relative;display:block;margin-top:1%;font:700 calc(var(--w) * .033)/1.3 Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#6a5d43}
+.cassette .label .stamp{position:absolute;right:5%;bottom:14%;font:400 calc(var(--w) * .045) Bungee;color:var(--ink-red);border:2px solid currentColor;padding:2px 6px;border-radius:4px;transform:rotate(-14deg);opacity:.8}
+.cassette .window{position:absolute;left:20%;right:20%;bottom:11%;height:33%;border-radius:8px;display:flex;justify-content:space-between;align-items:center;padding:0 5%;
+  background:linear-gradient(180deg,rgba(20,16,24,.95),rgba(40,34,46,.9));box-shadow:inset 0 3px 8px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08)}
+.cassette .window::after{content:"";position:absolute;inset:0;border-radius:8px;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.08) 40%,transparent 50%)}
+.reel{position:relative;width:38%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.reel .wind{position:absolute;inset:calc(50% - var(--r,40%));border-radius:50%;background:radial-gradient(circle,#4a3328 60%,#2d1e17 100%)}
+.reel .hub{position:relative;width:50%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,#1b1720 0 22%,transparent 23%),repeating-conic-gradient(#ece6f0 0 14deg,#8d8794 14deg 60deg);box-shadow:0 0 0 2px #cfc8d6}
+.cassette.playing .hub{animation:spin 1.6s linear infinite;will-change:transform}
+.cassette.playing .reel:last-child .hub{animation-duration:2.4s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cassette .holes{position:absolute;bottom:4%;left:40%;right:40%;height:6%;display:flex;justify-content:space-between}
+.cassette .holes i{width:14%;border-radius:2px;background:#0a080c;box-shadow:inset 0 1px 2px #000}
+
+/* =====================================================================
+   7. SHELF (queue as tape spines)
+   ===================================================================== */
+.shelf{display:grid;gap:8px;padding:16px;border-radius:14px;background:linear-gradient(180deg,#1a161e,#141117);box-shadow:inset 0 2px 8px rgba(0,0,0,.6)}
+.spine{display:grid;grid-template-columns:12px 1fr auto;align-items:center;gap:14px;height:54px;padding-right:14px;border-radius:6px;overflow:hidden;
+  background:var(--noise),linear-gradient(180deg,#2e2934,#1f1b24);box-shadow:0 3px 0 #0a080c,inset 0 1px 0 rgba(255,255,255,.08);transition:transform .2s}
+.spine:hover{transform:translateX(6px)}
+.spine > i{height:100%;background:var(--c,var(--s2))}
+.spine .lbl{height:70%;display:flex;align-items:center;padding:0 14px;border-radius:3px;background:var(--cream);
+  font:400 22px/1 "Permanent Marker";color:var(--ink);white-space:nowrap;overflow:hidden}
+.spine .meta{font:20px/1 VT323;color:var(--mute);letter-spacing:.06em;text-align:right}
+.spine .meta b{color:var(--vfd);font-weight:400}
+.spine.now{box-shadow:0 3px 0 #0a080c,0 0 0 2px var(--led),0 0 20px rgba(93,255,138,.25)}
+.spine.off .lbl{opacity:.55}
+
+/* =====================================================================
+   8. TV screens
+   ===================================================================== */
+.tv-wrap{display:grid;gap:16px}
+.tv-bezel{padding:18px;border-radius:30px;background:var(--noise),linear-gradient(180deg,#2c2732,#151218);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 30px 60px -24px #000}
+.tv{contain:layout paint;position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000;isolation:isolate;container-type:inline-size;
+  box-shadow:inset 0 0 0 2px #000,inset 0 0 60px rgba(0,0,0,.9)}
+.tv::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:20;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(130% 120% at 50% 50%,transparent 60%,rgba(0,0,0,.55) 100%)}
+.tv::before{content:"";position:absolute;inset:0;z-index:19;pointer-events:none;background:linear-gradient(160deg,rgba(255,255,255,.07),transparent 35%)}
+.scr{position:absolute;inset:0;display:none}
+.tv[data-mode=play] .s-play,.tv[data-mode=break] .s-break,.tv[data-mode=idle] .s-idle{display:block}
+.osd{position:absolute;z-index:10;font:3.2cqw/1 VT323,monospace;color:var(--osd);letter-spacing:.04em;
+  text-shadow:2px 0 rgba(255,40,90,.6),-2px 0 rgba(40,220,255,.6),0 0 10px rgba(220,240,255,.4)}
+/* play */
+.s-play{background:#050406}
+.s-play .reelvid{position:absolute;left:50%;top:0;bottom:0;aspect-ratio:9/16;transform:translateX(-50%);overflow:hidden;
+  background:radial-gradient(80% 50% at 50% 30%,#ffb65a,transparent 70%),linear-gradient(180deg,#ff8a1f,#d02a8b 55%,#3a1f7a)}
+.s-play .reelvid::after{content:"";position:absolute;left:-10%;right:-10%;bottom:10%;height:30%;background:radial-gradient(60% 100% at 50% 100%,#120c18,transparent 70%)}
+.s-play .tl{left:4%;top:6%}
+.s-play .tr{right:4%;top:6%;text-align:right}
+.s-play .br{right:4%;bottom:7%}
+.s-play .bl{left:4%;bottom:7%;font-size:2.2cqw}
+.blink{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.float{position:absolute;z-index:12;bottom:8%;font-size:4.6cqw;animation:rise 2.6s ease-out forwards;pointer-events:none;text-align:center}
+.float small{display:block;font:1.8cqw VT323;color:var(--osd);background:rgba(0,0,0,.55);padding:0 6px;border-radius:3px}
+@keyframes rise{0%{transform:translateY(0) scale(.5);opacity:0}15%{opacity:1;transform:translateY(-30px) scale(1.15)}100%{transform:translateY(-55vh) scale(1);opacity:0}}
+/* break: the VCR blue screen */
+.s-break{background:var(--blue)}
+.s-break .bx{position:absolute;inset:7% 7%;display:grid;align-content:center;gap:1.8cqw}
+.s-break .osd{position:static;color:#fff;text-shadow:3px 3px 0 rgba(0,0,60,.6)}
+.s-break .row{display:flex;justify-content:space-between;align-items:baseline;gap:20px}
+.s-break .big{font-size:8cqw;line-height:.9}
+.s-break .huge{font-size:14cqw;line-height:.8}
+.s-break .small{font-size:2.4cqw;opacity:.9}
+.s-break .bar{height:1.3cqw;background:rgba(255,255,255,.2);position:relative}
+.s-break .bar i{position:absolute;inset:0 auto 0 0;background:#fff;width:var(--p,40%)}
+/* idle */
+.s-idle{background:radial-gradient(90% 80% at 50% 40%,#231c2a,#07060a)}
+.s-idle .in{position:absolute;inset:0;display:grid;grid-template-columns:auto auto;gap:6%;place-content:center;align-items:center}
+.qr-sticker{width:22cqw;aspect-ratio:1;padding:9%;border-radius:6px;background:var(--cream);transform:rotate(-3deg);box-shadow:0 6px 0 var(--rule),0 18px 30px rgba(0,0,0,.6);position:relative}
+.qr-sticker::after{content:"SCAN ME";position:absolute;left:50%;bottom:-14%;transform:translateX(-50%) rotate(2deg);font:400 2cqw "Permanent Marker";color:var(--cream);white-space:nowrap}
+.qr-sticker .qr{width:100%;height:100%;line-height:0}.qr-sticker .qr svg{width:100%;height:100%;display:block}
+.qr-sticker .qr path{fill:var(--tape)}.qr-sticker .qr rect{fill:transparent}
+.s-idle .insert{font-size:5cqw}
+.s-idle .vfd{margin-top:3cqw;padding:1.4cqw 2.2cqw}
+.s-idle .vfd .ch{font-size:2cqw}
+.s-idle .osd{position:static}
+/* tracking glitch when switching screens */
+.tv .track{position:absolute;left:0;right:0;top:0;height:18%;z-index:15;pointer-events:none;opacity:0;transform:translateY(-110%);
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.38) 0 2px,rgba(0,0,0,.25) 2px 3px,rgba(255,255,255,.12) 3px 5px)}
+.tv.glitch .track{animation:track .5s linear}
+.tv.glitch .scr{animation:jitter .5s steps(5)}
+@keyframes track{0%{transform:translateY(-110%);opacity:1}100%{transform:translateY(560%);opacity:1}}
+@keyframes jitter{0%{transform:none}20%{transform:translateX(-2.4%) skewX(-3deg)}40%{transform:translateX(1.6%)}60%{transform:translateX(-.9%) skewX(2deg)}80%{transform:translateX(.5%)}100%{transform:none}}
+.tv-ctrls{display:flex;gap:10px;flex-wrap:wrap}
+.tv-ctrls .key{min-width:110px}
+
+/* =====================================================================
+   9. TOASTS
+   ===================================================================== */
+.toast-osd{display:inline-block;font:28px/1 VT323;color:var(--osd);background:rgba(10,8,14,.82);padding:12px 18px;border-left:6px solid var(--s5);
+  text-shadow:2px 0 rgba(255,40,90,.5),-2px 0 rgba(40,220,255,.5)}
+.toast-sticker{display:inline-block;font:400 22px/1.1 "Permanent Marker";color:var(--ink);background:var(--cream);padding:12px 18px;border-radius:4px;transform:rotate(-2deg);
+  box-shadow:0 4px 0 var(--rule),0 14px 24px -8px #000;position:relative}
+.toast-sticker::before{content:"";position:absolute;left:50%;top:-10px;width:70px;height:20px;transform:translateX(-50%) rotate(3deg);background:rgba(255,250,235,.45);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+
+/* =====================================================================
+   10. PHONE = REMOTE CONTROL
+   ===================================================================== */
+.remote{width:330px;max-width:100%;margin:0 auto;padding:26px 22px 34px;border-radius:44px 44px 70px 70px;
+  background:var(--noise),linear-gradient(180deg,#2d2833,#16131a);box-shadow:inset 0 2px 0 rgba(255,255,255,.1),inset 0 -6px 12px rgba(0,0,0,.5),0 30px 60px -20px #000;display:grid;gap:18px}
+.remote .ir{justify-self:center;width:44px;height:10px;border-radius:6px;background:radial-gradient(circle at 50% 40%,#5a1020,#1a0408);box-shadow:inset 0 1px 2px rgba(255,255,255,.2)}
+.lcd{border-radius:10px;padding:12px 14px;background:linear-gradient(180deg,#c6d4ae,#a9b98f);color:var(--lcd-ink);font:22px/1.15 VT323,monospace;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.08)}
+.lcd small{display:block;font-size:16px;opacity:.7;letter-spacing:.08em}
+.pads{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.pad{aspect-ratio:1;border:0;border-radius:50%;font-size:26px;line-height:1;
+  background:radial-gradient(circle at 40% 30%,#4d4655,#29242e 70%);box-shadow:0 5px 0 #0c0a0f,0 8px 12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.15);transition:transform .06s,box-shadow .06s}
+.pad:active{transform:translateY(4px);box-shadow:0 1px 0 #0c0a0f,0 3px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.1)}
+.remote .key{width:100%}
+.remote .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.remote .brand{text-align:center;font:400 14px Bungee;letter-spacing:.1em;color:#6d6575}
+.mytapes{display:grid;gap:8px}
+.mytape{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;background:var(--cream);color:var(--ink);font:400 17px/1.1 "Permanent Marker"}
+.mytape em{font:700 10px Archivo;font-style:normal;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:var(--ink);border-radius:3px;padding:4px 6px}
+.mytape em.wait{background:#8a7a58}.mytape em.done{background:#3d7a52}
+
+/* misc */
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.pill{font:18px/1 VT323;padding:6px 10px;border-radius:4px;background:#0f0d12;color:var(--mute)}
+footer{margin-top:90px;color:var(--mute);font-size:14px;text-align:center}
+@media (max-width:640px){.sleeve{padding:28px 22px;min-height:0}.sleeve .band{right:-40%;width:70%;opacity:.8}.hq{right:16px;top:16px;bottom:auto;width:64px;height:64px;font-size:20px}.hq span{font-size:7px}.key.big{min-width:0;width:100%}.spec{padding-right:70px}.type-row{grid-template-columns:1fr}.s-idle .in{grid-template-columns:1fr;justify-items:center}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- LITE: weak TV boxes / old phones (auto-detected, see script) ----------
+   Keeps the look (colours, type, shapes, keys) but drops the costly bits: texture, scanlines over
+   video, glows and the glitch. Everything left is flat colour, plain shadows and transforms. */
+.lite{--noise:none}
+.lite .tv::after{background:radial-gradient(130% 120% at 50% 50%,transparent 60%,rgba(0,0,0,.5) 100%)}
+.lite .tv::before,.lite .sleeve .band::after{display:none}
+.lite .osd,.lite .t-osd,.lite .toast-osd{text-shadow:2px 2px 0 rgba(0,0,0,.55)}
+.lite .s-break .osd{text-shadow:2px 2px 0 rgba(0,0,60,.6)}
+.lite .vfd .code,.lite .vfd .ind .lit{text-shadow:0 0 4px var(--vfd)}
+.lite .logo{filter:none;text-shadow:none;background:linear-gradient(180deg,#fff 0%,#dfe3ea 45%,#8a90a0 50%,#e6e9ef 58%,#fff 100%);-webkit-background-clip:text;background-clip:text}
+.lite .tv.glitch .track,.lite .tv.glitch .scr{animation:none}
+.lite .key,.lite .pad,.lite .shell,.lite .cassette,.lite .sleeve,.lite .tv-bezel,.lite .remote{box-shadow:0 5px 0 rgba(0,0,0,.6)}
+.lite .key:active,.lite .key.on,.lite .pad:active{box-shadow:0 1px 0 rgba(0,0,0,.6)}
+.lite .key.hot{box-shadow:0 5px 0 #8a1430}.lite .key.cream{box-shadow:0 5px 0 #9e8c66}
+.lite .spine:hover{transform:none}
+.litebar{position:sticky;top:0;z-index:100;display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:8px 0;font:18px VT323;color:var(--mute)}
+.litebar button{border:0;border-radius:4px;padding:4px 10px;background:#0f0d12;color:var(--mute);font:18px VT323}
+.litebar button[aria-pressed=true]{background:var(--cream);color:var(--tape)}
+</style>
+<script>
+  // Lite mode: few CPU cores, little memory, "save data" or reduced motion -> skip the costly effects.
+  // ?lite=1 / ?lite=0 forces it (remembered).
+  (() => {
+    const q = new URLSearchParams(location.search).get('lite');
+    if (q != null) localStorage.setItem('hyst.lite', q);
+    const forced = localStorage.getItem('hyst.lite');
+    const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2 ||
+      navigator.connection?.saveData || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (forced === '1' || (forced !== '0' && weak)) document.documentElement.classList.add('lite');
+  })();
+</script>
+</head>
+<body>
+<div class="wrap">
+  <div class="litebar">EFFECTS:
+    <button data-lite="auto">AUTO</button><button data-lite="0">FULL</button><button data-lite="1">LITE</button>
+    <span id="liteNow"></span></div>
+
+  <p class="mute" style="font:22px VT323;letter-spacing:.06em">STYLE GUIDE · v1 · "REWIND" · TELL ME WHAT TO CHANGE BY SECTION NUMBER ▸</p>
+
+  <!-- 1 -->
+  <section class="sec" style="margin-top:20px">
+    <div class="sec-head"><span class="sec-num">01</span><h2>The sleeve</h2>
+      <p class="sec-note">The home screen as a blank-tape box from 1987: tape-black plastic, the stripe band, a chrome logo and spec text. This sets the tone for everything.</p></div>
+    <div class="sleeve">
+      <div class="band"></div>
+      <div class="spec"><b>T-120</b><b>E-180</b><span style="align-self:center">Party grade · Hi-Fi stereo · Fair turns</span></div>
+      <div>
+        <h1 class="logo">Have You<small>Seen This?</small></h1>
+        <p class="tagline">Everyone's saved reels on one big screen. Everyone gets a turn.</p>
+      </div>
+      <div class="cta-row">
+        <button class="key big hot"><span class="glyph">▶</span>Start a room</button>
+        <button class="key big cream"><span class="glyph">⏏</span>Join with a code</button>
+      </div>
+      <div class="hq">HQ<span>HIGH<br>QUALITY</span></div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">02</span><h2>Colour</h2>
+      <p class="sec-note">Warm plastics and cream label paper as the base. The five sleeve stripes are the accents: each player gets one as "their" colour. Screens get their own glowing colours.</p></div>
+    <div class="swatches">
+      <div class="sw"><i style="background:var(--tape)"></i><div><b>Tape black</b><span>#131016</span></div></div>
+      <div class="sw"><i style="background:linear-gradient(180deg,var(--shell-2),var(--shell))"></i><div><b>Shell</b><span>#2C2732</span></div></div>
+      <div class="sw"><i style="background:var(--cream)"></i><div><b>Label cream</b><span>#F2E7D0</span></div></div>
+      <div class="sw"><i style="background:var(--ink)"></i><div><b>Marker ink</b><span>#1D2B72</span></div></div>
+      <div class="sw"><i style="background:var(--s1)"></i><div><b>Stripe 1 · sunset</b><span>#FF8A1F</span></div></div>
+      <div class="sw"><i style="background:var(--s2)"></i><div><b>Stripe 2 · cherry</b><span>#F2384F</span></div></div>
+      <div class="sw"><i style="background:var(--s3)"></i><div><b>Stripe 3 · magenta</b><span>#D02A8B</span></div></div>
+      <div class="sw"><i style="background:var(--s4)"></i><div><b>Stripe 4 · violet</b><span>#6C3CC2</span></div></div>
+      <div class="sw"><i style="background:var(--s5)"></i><div><b>Stripe 5 · cyan</b><span>#1FC4E6</span></div></div>
+      <div class="sw"><i style="background:var(--blue)"></i><div><b>VCR blue</b><span>#1D3FD8</span></div></div>
+      <div class="sw"><i style="background:#04090a;box-shadow:inset 0 0 20px var(--vfd)"></i><div><b>VFD cyan</b><span>#86FAFF</span></div></div>
+      <div class="sw"><i style="background:var(--lcd)"></i><div><b>Remote LCD</b><span>#B9C8A0</span></div></div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">03</span><h2>Type</h2>
+      <p class="sec-note">Four voices: a chunky display face for big moments, the VCR on-screen display for anything on the TV, a wide technical face for labels, and marker handwriting for people's names. Body text stays plain and readable.</p></div>
+    <div class="shell screws">
+      <div class="type-row"><span class="t-label">Display · Bungee</span><span class="t-display">Round 3 · Your turn</span></div>
+      <div class="type-row"><span class="t-label">TV / OSD · VT323</span><span class="t-osd">▶ PLAY&nbsp;&nbsp;SP 0:00:12</span></div>
+      <div class="type-row"><span class="t-label">Labels · Archivo wide</span><span class="t-wide">Up next this round</span></div>
+      <div class="type-row"><span class="t-label">Names · Permanent Marker</span><span><span class="t-marker">Maria's tape</span></span></div>
+      <div class="type-row"><span class="t-label">Body · Archivo</span><span class="t-body">Send reels with the Share button. Each round has one reel from everyone who has one waiting, in shuffled order. Ten saved reels don't buy you extra turns.</span></div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">04</span><h2>Keys &amp; switches</h2>
+      <p class="sec-note">Buttons are physical VCR piano keys: they sink when pressed and have an indicator light. Settings become slide switches and rockers. Try clicking them.</p></div>
+    <div class="grid g2">
+      <div class="shell screws" style="display:grid;gap:22px">
+        <span class="t-label">Transport keys (TV controls)</span>
+        <div class="deck" id="deck">
+          <button class="key"><span class="glyph">◀◀</span>Back</button>
+          <button class="key on" data-play><span class="glyph">▶</span>Play</button>
+          <button class="key" data-pause><span class="glyph"><i class="pz"></i></span>Hold</button>
+          <button class="key"><span class="glyph">▶▶</span>Next</button>
+          <button class="key cream"><span class="glyph">⏏</span>End</button>
+        </div>
+        <span class="t-label">Primary actions</span>
+        <div class="cta-row">
+          <button class="key big hot"><span class="glyph">●</span>Send a reel</button>
+          <button class="key big"><span class="glyph">⛶</span>Full screen</button>
+        </div>
+      </div>
+      <div class="shell screws" style="display:grid;gap:26px;align-content:start">
+        <div><span class="t-label">Break between reels (slide switch)</span>
+          <div class="slide" id="gap" style="margin-top:12px">
+            <span class="thumb"></span>
+            <button aria-pressed="false">Off</button><button aria-pressed="false">5s</button><button aria-pressed="true">10s</button><button aria-pressed="false">20s</button><button aria-pressed="false">30s</button><button aria-pressed="false">Hold</button>
+          </div></div>
+        <label class="rocker"><input type="checkbox" checked><span class="r"></span><span class="led"></span><span>Anyone can skip from their phone</span></label>
+        <label class="sticker-field"><span>Your name (write it on the label)</span><input placeholder="Write your name…" maxlength="20" value="Maria"></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">05</span><h2>Room code display</h2>
+      <p class="sec-note">The 4-letter room code glows on a VCR front-panel display, with status lights for the room state.</p></div>
+    <div class="vfd">
+      <span class="ch">CH</span><span class="code">KPRZ</span>
+      <div class="ind"><span class="rec lit">● LIVE</span><span class="lit">▶ PLAY</span><span>❚❚ HOLD</span><span class="lit">SP</span><span>6 TAPES</span></div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">06</span><h2>Cassettes</h2>
+      <p class="sec-note">Every shared reel is a tape with its sender's name in marker. The reels spin while it plays. Watched tapes get a stamp. Click a tape to play or stop it.</p></div>
+    <div class="grid g3" style="justify-items:center">
+      <div class="cassette playing" data-tape>
+        <div class="label"><b>Maria</b><small>Instagram · 0:42</small></div>
+        <div class="window"><div class="reel"><i class="wind" style="--r:46%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:30%"></i><i class="hub"></i></div></div>
+        <div class="holes"><i></i><i></i><i></i></div>
+      </div>
+      <div class="cassette" data-tape>
+        <div class="label"><b>Tom</b><small>YouTube Shorts</small></div>
+        <div class="window"><div class="reel"><i class="wind" style="--r:48%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:26%"></i><i class="hub"></i></div></div>
+        <div class="holes"><i></i><i></i><i></i></div>
+      </div>
+      <div class="cassette" data-tape>
+        <div class="label"><b>Grandma Jo</b><small>Facebook</small><span class="stamp">Watched</span></div>
+        <div class="window"><div class="reel"><i class="wind" style="--r:24%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:48%"></i><i class="hub"></i></div></div>
+        <div class="holes"><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">07</span><h2>The shelf</h2>
+      <p class="sec-note">The queue and the player list as tape spines on a shelf, each in that player's stripe colour. Green outline = playing now. Faded = phone disconnected.</p></div>
+    <div class="shelf" style="max-width:560px">
+      <div class="spine now" style="--c:var(--s1)"><i></i><span class="lbl">Maria</span><span class="meta"><b>▶ NOW</b><br>2 WAITING</span></div>
+      <div class="spine" style="--c:var(--s5)"><i></i><span class="lbl">Tom</span><span class="meta">NEXT<br>4 WAITING</span></div>
+      <div class="spine" style="--c:var(--s3)"><i></i><span class="lbl">Grandma Jo</span><span class="meta">#3<br>1 WAITING</span></div>
+      <div class="spine off" style="--c:var(--s4)"><i></i><span class="lbl">Dev</span><span class="meta">OFFLINE<br>0 WAITING</span></div>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">08</span><h2>The TV</h2>
+      <p class="sec-note">Big-screen states. Playing: the reel with on-screen text over it. Break: the classic VCR blue screen with the countdown. Idle: "insert tape" with the QR sticker. Switching screens does a quick tracking glitch.</p></div>
+    <div class="tv-wrap">
+      <div class="tv-bezel">
+        <div class="tv" id="tv" data-mode="play">
+          <div class="track"></div>
+          <div class="scr s-play">
+            <div class="reelvid"></div>
+            <div class="osd tl">▶ PLAY</div>
+            <div class="osd tr">FROM MARIA<br><span style="font-size:.7em;opacity:.85">ROUND 3 · INSTAGRAM</span></div>
+            <div class="osd br" id="tc">SP 0:00:00</div>
+            <div class="osd bl">CH KPRZ</div>
+          </div>
+          <div class="scr s-break">
+            <div class="bx">
+              <div class="row"><span class="osd small">THAT WAS MARIA · 5 REACTIONS</span><span class="osd small blink">❚❚ BREAK</span></div>
+              <div class="osd small">NEXT TAPE ▸</div>
+              <div class="row"><span class="osd big">TOM</span><span class="osd huge" id="cd">10</span></div>
+              <div class="bar" id="cdbar"><i></i></div>
+              <div class="row"><span class="osd small">YOUTUBE · ✓ READY</span><span class="osd small">▶▶ NEXT NOW&nbsp;&nbsp;❚❚ HOLD</span></div>
+            </div>
+          </div>
+          <div class="scr s-idle">
+            <div class="in">
+              <div class="qr-sticker"><div class="qr" id="qr"></div></div>
+              <div><div class="osd insert blink">INSERT TAPE ▸</div><div class="osd" style="font-size:2.4cqw;margin-top:1cqw">SCAN, THEN SHARE A REEL</div>
+                <div class="vfd"><span class="ch">CH</span><span class="code" style="font-size:8cqw">KPRZ</span></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tv-ctrls">
+        <button class="key on" data-mode="play"><span class="glyph">▶</span>Playing</button>
+        <button class="key" data-mode="break"><span class="glyph"><i class="pz"></i></span>Break</button>
+        <button class="key" data-mode="idle"><span class="glyph">⏏</span>Idle</button>
+        <button class="key cream" id="react"><span class="glyph">🔥</span>React</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">09</span><h2>Messages</h2>
+      <p class="sec-note">On the TV, messages are on-screen text. On phones, they're a sticker slapped on with tape.</p></div>
+    <div style="display:flex;gap:34px;flex-wrap:wrap;align-items:center">
+      <span class="toast-osd">TAPE ADDED ▸ MARIA<span class="blink">_</span></span>
+      <span class="toast-sticker">Sent! It's in the queue.</span>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section class="sec">
+    <div class="sec-head"><span class="sec-num">10</span><h2>The phone is the remote</h2>
+      <p class="sec-note">Guests' phones look like the VCR remote: an LCD strip for status, rubber reaction buttons, and their own tapes as label stickers.</p></div>
+    <div class="remote">
+      <div class="ir"></div>
+      <div class="lcd"><small>ROOM KPRZ · ON TV</small>FROM MARIA ▶ 0:12<br>YOU'RE NEXT ROUND</div>
+      <div class="pads"><button class="pad">😂</button><button class="pad">🔥</button><button class="pad">😮</button><button class="pad">💀</button><button class="pad">❤️</button></div>
+      <div class="row2"><button class="key hot"><span class="glyph">●</span>Send</button><button class="key"><span class="glyph">▶▶</span>Skip</button></div>
+      <div class="mytapes">
+        <div class="mytape">Cat vs cucumber <em>on TV</em></div>
+        <div class="mytape">Grandpa dancing <em class="wait">waiting</em></div>
+        <div class="mytape">The bread one <em class="done">shown</em></div>
+      </div>
+      <div class="brand">HAVEYOUSEENTHIS</div>
+    </div>
+  </section>
+
+  <footer>Rewind style guide · fonts from Google Fonts · everything else is CSS (no images)</footer>
+</div>
+
+<script src="vendor/qrcode.js"></script>
+<script>
+// real QR code on the sticker (same library as the app)
+try { const q = qrcode(0, 'M'); q.addData('https://reels.example/?join=KPRZ'); q.make(); document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch {}
+// effects toggle (preview lite mode)
+const liteNow = () => { const f = localStorage.getItem('hyst.lite'); document.querySelectorAll('[data-lite]').forEach(b => b.setAttribute('aria-pressed', (f ?? 'auto') === b.dataset.lite));
+  document.getElementById('liteNow').textContent = document.documentElement.classList.contains('lite') ? '(LITE ON)' : '(FULL)'; };
+document.querySelectorAll('[data-lite]').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.lite === 'auto') localStorage.removeItem('hyst.lite'); else localStorage.setItem('hyst.lite', b.dataset.lite);
+  location.replace(location.pathname + location.hash);
+}));
+liteNow();
+// keys: press feedback for the deck
+document.querySelectorAll('#deck .key').forEach(k => k.addEventListener('click', () => {
+  if (k.hasAttribute('data-play') || k.hasAttribute('data-pause')) {
+    document.querySelectorAll('#deck [data-play],#deck [data-pause]').forEach(x => x.classList.toggle('on', x === k));
+  } else { k.classList.add('on'); setTimeout(() => k.classList.remove('on'), 160); }
+}));
+// slide switch
+const gap = document.getElementById('gap'), btns = [...gap.querySelectorAll('button')];
+gap.style.setProperty('--n', btns.length);
+btns.forEach((b, i) => b.addEventListener('click', () => { gap.style.setProperty('--i', i); btns.forEach(x => x.setAttribute('aria-pressed', x === b)); }));
+gap.style.setProperty('--i', btns.findIndex(b => b.getAttribute('aria-pressed') === 'true'));
+// tapes play/stop
+document.querySelectorAll('[data-tape]').forEach(t => t.addEventListener('click', () => t.classList.toggle('playing')));
+// TV modes + glitch
+const tv = document.getElementById('tv');
+document.querySelectorAll('.tv-ctrls [data-mode]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tv-ctrls [data-mode]').forEach(x => x.classList.toggle('on', x === b));
+  tv.classList.remove('glitch'); void tv.offsetWidth; tv.classList.add('glitch');
+  setTimeout(() => { tv.dataset.mode = b.dataset.mode; }, 160);
+  if (b.dataset.mode === 'break') cdStart();
+}));
+// timecode
+let sec = 0; setInterval(() => { sec++; const m = Math.floor(sec / 60), s = String(sec % 60).padStart(2, '0'); document.getElementById('tc').textContent = `SP 0:${String(m).padStart(2, '0')}:${s}`; }, 1000);
+// break countdown
+let cdT; function cdStart() { clearInterval(cdT); let left = 10; const cd = document.getElementById('cd'), bar = document.getElementById('cdbar');
+  const tick = () => { cd.textContent = String(left).padStart(2, '0'); bar.style.setProperty('--p', (100 - left * 10) + '%'); };
+  tick(); cdT = setInterval(() => { left = left > 0 ? left - 1 : 10; tick(); }, 1000); }
+cdStart();
+if (['#break', '#idle'].includes(location.hash)) document.querySelector('.tv-ctrls [data-mode=' + location.hash.slice(1) + ']').click();
+// reactions
+document.getElementById('react').addEventListener('click', () => {
+  if (tv.dataset.mode !== 'play') document.querySelector('.tv-ctrls [data-mode=play]').click();
+  const e = ['😂', '🔥', '😮', '💀', '❤️'][Math.floor(Math.random() * 5)], n = ['Tom', 'Jo', 'Dev', 'Maria'][Math.floor(Math.random() * 4)];
+  const f = document.createElement('div'); f.className = 'float'; f.style.left = (15 + Math.random() * 70) + '%';
+  f.innerHTML = e + '<small>' + n + '</small>'; tv.append(f); setTimeout(() => f.remove(), 2700);
+});
+document.querySelectorAll('.pad').forEach(p => p.addEventListener('click', () => document.getElementById('react').click()));
+</script>
+</body>
+</html>

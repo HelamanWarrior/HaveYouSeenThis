@@ -12,12 +12,24 @@ const APP = !!window.HystApp;                         // inside the Android phon
 // Where the phone app is downloaded from (the latest GitHub release)
 const APK_URL = window.HYST_APK_URL || 'https://github.com/boyan-g/HaveYouSeenThis/releases/download/latest/HaveYouSeenThis-Phone.apk';
 const PEER_OPTS = Object.assign({ debug: 0 }, window.HYST_PEER || {});
+// Self-hosted: a media service downloads Instagram/Facebook reels so they play as a plain full-screen video
+const MEDIA = window.HYST_MEDIA || null;
+const DIRECT = new Set(['instagram', 'facebook', 'pinterest', 'youtube']);
+let mediaKeyOk = true; // false after the media service rejects the host key
+const canDirect = it => !!(MEDIA && DIRECT.has(it.platform) && store.get('hostKey', '') && mediaKeyOk);
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem('hyst.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('hyst.' + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem('hyst.' + k); } catch {} }
 };
+// Host key for the media service (self-hosted): open the TV once with ?key=… and it's remembered
+// on that device, then removed from the address bar. Phones never need it.
+if (params.get('key')) {
+  store.set('hostKey', params.get('key').trim());
+  params.delete('key');
+  history.replaceState(null, '', location.pathname + (params.toString() ? '?' + params : '') + location.hash);
+}
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const newCode = () => Array.from({ length: 4 }, () => ALPH[Math.floor(Math.random() * ALPH.length)]).join('');
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -41,7 +53,7 @@ function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 3200);
 }
-const show = id => { for (const s of ['#home', '#host', '#phone']) $(s).classList.toggle('hidden', s !== id); };
+const show = id => { for (const s of ['#home', '#host', '#phone']) $(s).classList.toggle('hidden', s !== id); document.body.dataset.screen = id.slice(1); };
 
 /* ---------- Link parsing ---------- */
 function parseLink(raw) {
@@ -64,6 +76,19 @@ function parseLink(raw) {
     r = p.match(/^\/(?:[\w.]+\/)?(reels?|p|tv)\/([\w-]+)/);
     if (r) { const kind = r[1] === 'p' ? 'p' : 'reel'; return { platform: 'instagram', kind, vid: r[2], url: `https://www.instagram.com/${kind}/${r[2]}/` }; }
   }
+  if (host === 'facebook.com' || host === 'fb.com' || host === 'fb.watch' || host.endsWith('.facebook.com')) {
+    r = p.match(/\/(reel|videos)\/(\d+)/);
+    const v = u.searchParams.get('v');
+    if (r) return { platform: 'facebook', vid: r[2], url: r[1] === 'reel' ? `https://www.facebook.com/reel/${r[2]}` : `https://www.facebook.com/watch/?v=${r[2]}` };
+    if (v && /^\d+$/.test(v)) return { platform: 'facebook', vid: v, url: `https://www.facebook.com/watch/?v=${v}` };
+    // share links (facebook.com/share/r/…, fb.watch/…): keep the path, drop tracking parameters
+    return { platform: 'facebook', vid: null, url: (host === 'fb.watch' ? 'https://fb.watch' : 'https://www.facebook.com') + p };
+  }
+  if (/(^|\.)pinterest\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host)) {
+    r = p.match(/^\/pin\/(?:[\w-]+--)?(\d+)/);
+    if (r) return { platform: 'pinterest', vid: r[1], url: `https://www.pinterest.com/pin/${r[1]}/` };
+  }
+  if (host === 'pin.it') return { platform: 'pinterest', vid: null, url: 'https://pin.it' + p.replace(/\/$/, '') };
   if (host.endsWith('tiktok.com')) {
     r = p.match(/\/video\/(\d{8,})/);
     if (r) return { platform: 'tiktok', vid: r[1], url: 'https://www.tiktok.com' + p };
@@ -71,7 +96,7 @@ function parseLink(raw) {
   }
   return { platform: 'other', vid: null, url: u.href };
 }
-const PNAME = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', other: 'Link' };
+const PNAME = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', pinterest: 'Pinterest', other: 'Link' };
 
 /* =====================================================================
    HOST (the TV / laptop screen)
@@ -80,10 +105,12 @@ let S = null;            // host state
 let peer = null;
 const conns = new Map(); // pid -> DataConnection
 let playToken = 0, timer = null, igWin = null, lastAdvance = 0, wakeLock = null;
+let brk = null;           // break between reels: { pid, id, total, left, paused, iv, prev }
+let lastEnd = 0;          // when the last reel finished with nothing queued
 
 function freshState(code) {
   return { code, created: Date.now(), players: {}, order: [], round: [], roundNo: 0, lastPid: null, now: null,
-    settings: { igSecs: 45, igWin: false, anySkip: true } };
+    settings: { igSecs: 45, igWin: false, anySkip: true, gapSecs: 10 } };
 }
 const saveHost = () => store.set('host', S);
 const pendingItem = pid => S.players[pid]?.items.find(i => i.status === 'queued');
@@ -108,10 +135,18 @@ function startHost(resume) {
   show('#host');
   const url = BASE + '?join=' + S.code;
   qr($('#qrBig'), url); qr($('#qrSmall'), url);
-  $('#codeBig').textContent = S.code; $('#codeSmall').textContent = S.code;
-  $('#joinUrl').textContent = url.replace(/^https?:\/\//, '');
+  for (const id of ['#codeBig', '#codeSmall', '#codeDeck']) $(id).textContent = S.code;
+  for (const el of document.querySelectorAll('.joinUrl')) el.textContent = url.replace(/^https?:\/\//, '');
+  $('#hostKey').value = store.get('hostKey', '');
+  $('#hostKeyRow').classList.toggle('hidden', !MEDIA);
+  if (MEDIA && !store.get('hostKey', '')) setTimeout(() => toast('Add your host key in Settings to play reels full screen'), 1500);
+  if (S.settings.gapSecs == null) S.settings.gapSecs = 10;
+  $('#gapSecs').value = String(S.settings.gapSecs); syncGap();
+  // Self-hosted: reels download and play to the end, so the Instagram embed settings don't apply
+  for (const id of ['#igSecsRow', '#igWinRow']) if (MEDIA) $(id).classList.add('hidden');
   $('#igSecs').value = String(S.settings.igSecs); $('#igWin').checked = S.settings.igWin; $('#anySkip').checked = S.settings.anySkip;
-  saveHost(); renderHost(); openHostPeer(0);
+  saveHost(); renderHost(); openHostPeer(0); pokeDeck();
+  for (const pid of S.order) for (const it of S.players[pid].items) if (it.status === 'queued') prefetchMedia(it);
   try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch {}
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && S) try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch {}
@@ -120,7 +155,7 @@ function startHost(resume) {
 }
 const pickable = () => S.order.some(pid => pendingItem(pid));
 
-function setStatus(txt, ok) { const el = $('#status'); el.textContent = txt; el.style.color = ok ? 'var(--ok)' : ''; }
+function setStatus(txt, ok) { const el = $('#status'); el.textContent = (ok ? '● ' : '') + txt; el.style.color = ok ? 'var(--led)' : ''; }
 
 function openHostPeer(tries) {
   if (typeof Peer === 'undefined') { setStatus('Could not load the connection library'); return; }
@@ -167,7 +202,8 @@ function onHostMsg(conn, d) {
     }
     if (P.items.filter(i => i.status === 'queued').length >= 40) return send(pid, { t: 'toast', msg: 'Max 40 waiting. Let some play first!' });
     P.items.push({ id, ...L, status: 'queued', reacts: 0, at: Date.now() });
-    if (!S.now) advance('new'); else broadcast();
+    prefetchMedia(L);
+    if (!S.now && !brk) advance('new'); else broadcast();
   } else if (d.t === 'remove') {
     const i = P.items.findIndex(x => x.id === d.id && x.status === 'queued');
     if (i >= 0) { P.items.splice(i, 1); broadcast(); }
@@ -176,6 +212,7 @@ function onHostMsg(conn, d) {
     floaty(e, P.name);
     if (S.now) { const it = findItem(S.now.pid, S.now.id); if (it && S.now.pid !== pid) it.reacts++; saveHost(); }
   } else if (d.t === 'skip') {
+    if (brk) return send(pid, { t: 'toast', msg: 'It’s a break. The host starts the next reel' });
     const mine = S.now && S.now.pid === pid;
     if (!mine && !S.settings.anySkip) return send(pid, { t: 'toast', msg: 'Only the host can skip right now' });
     if (Date.now() - lastAdvance < 1500) return;
@@ -194,6 +231,7 @@ function stateFor(pid) {
   return {
     t: 'state', code: S.code,
     now: nowIt ? { from: nowP.name, platform: nowIt.platform, mine: S.now.pid === pid } : null,
+    brk: brk ? { from: S.players[brk.pid]?.name || '', mine: brk.pid === pid, left: brk.total < 0 || brk.paused ? null : brk.left } : null,
     pos,
     players: S.order.map(q => ({ name: S.players[q].name, me: q === pid, online: conns.has(q),
       queued: S.players[q].items.filter(i => i.status === 'queued').length })),
@@ -202,71 +240,176 @@ function stateFor(pid) {
 }
 function broadcast() { for (const pid of conns.keys()) send(pid, stateFor(pid)); saveHost(); renderHost(); }
 
+const STRIPES = ['var(--s1)', 'var(--s5)', 'var(--s3)', 'var(--s4)', 'var(--s2)'];
+const pcolor = pid => STRIPES[Math.max(0, S.order.indexOf(pid)) % STRIPES.length];
+const waiting = pid => S.players[pid].items.filter(i => i.status === 'queued').length;
+function spine(pid, meta, cls) {
+  return h('li', { class: 'spine' + (cls ? ' ' + cls : ''), style: '--c:' + pcolor(pid) }, h('i'), h('span', { class: 'lbl' }, S.players[pid].name), h('span', { class: 'meta' }, meta));
+}
 function renderHost() {
   if (!S) return;
   const nowIt = S.now && findItem(S.now.pid, S.now.id);
-  $('#idle').classList.toggle('hidden', !!nowIt);
-  $('#fromTag').classList.toggle('hidden', !nowIt);
+  $('#idle').classList.toggle('hidden', !!nowIt || !!brk);
   if (nowIt) {
-    const name = S.players[S.now.pid].name;
-    $('#fromTag').textContent = 'from ' + name;
-    $('#nowFrom').textContent = 'from ' + name;
+    $('#roundLbl').textContent = 'Round ' + S.roundNo;
+    $('#nowFrom').textContent = 'From ' + S.players[S.now.pid].name;
     $('#nowWhat').textContent = PNAME[nowIt.platform];
-    $('#roundLbl').textContent = 'Round ' + S.roundNo + ' · now showing';
-  } else {
-    $('#nowFrom').textContent = S.order.length ? 'Queue is empty' : 'Nothing yet';
-    $('#nowWhat').textContent = S.order.length ? 'Waiting for more reels' : 'Scan the QR to join';
-    $('#roundLbl').textContent = 'Now showing';
   }
+  // idle screen wording
+  $('#idleTitle').replaceChildren(S.order.length ? 'Tape’s out ' : 'Insert tape ', h('span', { class: 'blink' }, '▸'));
+  $('#idleSub').textContent = S.order.length ? 'Share another reel to keep it going' : 'Scan with your phone camera, then share a reel';
+
+  // right rail: on air + up next, as tape spines
   const up = $('#upNext'); up.replaceChildren();
-  const seen = new Set();
-  for (const pid of S.round) if (!seen.has(pid) && pendingItem(pid)) { seen.add(pid); up.append(h('li', null, h('span', null, S.players[pid].name), h('span', { class: 'mute' }, PNAME[pendingItem(pid).platform]))); }
-  $('#upLbl').textContent = 'Up next this round';
-  if (!up.children.length) {
-    const ready = S.order.filter(pid => pendingItem(pid));
-    if (ready.length) { $('#upLbl').textContent = 'Next round (order gets shuffled)'; for (const pid of ready) up.append(h('li', null, h('span', null, S.players[pid].name), h('span', { class: 'mute' }, PNAME[pendingItem(pid).platform]))); }
-    else up.append(h('li', null, h('span', { class: 'mute' }, 'Nobody has reels waiting')));
-  }
+  if (nowIt) up.append(spine(S.now.pid, h('b', null, '▶ Now'), 'now'));
+  const order = []; const seen = new Set();
+  for (const pid of S.round) if (!seen.has(pid) && pendingItem(pid)) { seen.add(pid); order.push(pid); }
+  let label = 'Up next';
+  if (!order.length) { for (const pid of S.order) if (pendingItem(pid)) order.push(pid); if (order.length) label = 'Next round · shuffled'; }
+  $('#upLbl').textContent = label;
+  const thisRound = label === 'Up next';
+  order.slice(0, 6).forEach((pid, i) => {
+    const pos = !thisRound ? '' : i === 0 ? 'Next · ' : '#' + (i + 1) + ' · ';
+    up.append(spine(pid, pos + waiting(pid) + ' waiting', conns.has(pid) ? '' : 'off'));
+  });
+  if (order.length > 6) up.append(h('li', { class: 'more' }, '+' + (order.length - 6) + ' more'));
+  if (!nowIt && !order.length) up.append(h('li', { class: 'more' }, 'Nobody has reels waiting'));
+
+  // idle: everyone in the room
   const pl = $('#players'); pl.replaceChildren();
   for (const pid of S.order) {
-    const P = S.players[pid];
-    const q = P.items.filter(i => i.status === 'queued').length, done = P.items.filter(i => i.status === 'played').length;
-    pl.append(h('li', null, h('span', null, h('span', { class: 'dot' + (conns.has(pid) ? ' on' : '') }), P.name), h('span', { class: 'mute' }, q + ' waiting · ' + done + ' shown')));
+    const P = S.players[pid], done = P.items.filter(i => i.status === 'played').length;
+    pl.append(spine(pid, waiting(pid) + ' waiting · ' + done + ' shown', conns.has(pid) ? '' : 'off'));
   }
-  if (!S.order.length) pl.append(h('li', null, h('span', { class: 'mute' }, 'No one yet')));
-  // leaderboard on idle screen
+  // idle: leaderboard
   const b = $('#board'); b.replaceChildren();
   const all = S.order.flatMap(pid => S.players[pid].items.filter(i => i.status === 'played' && i.reacts > 0).map(i => ({ name: S.players[pid].name, ...i })));
   all.sort((a, c) => c.reacts - a.reacts);
   if (all.length) {
-    b.append(h('div', { class: 'mute' }, 'Most reacted so far'));
-    for (const it of all.slice(0, 3)) b.append(h('div', null, h('b', null, it.name), ' · ' + PNAME[it.platform] + ' · ' + it.reacts + ' reactions'));
+    b.append(h('div', { class: 'osd', style: 'opacity:.7' }, 'Most reacted so far'));
+    all.slice(0, 3).forEach((it, i) => b.append(h('div', { class: 'osd' }, (i + 1) + '. ' + it.name + ' · ' + PNAME[it.platform] + ' · ' + it.reacts + ' ♥')));
   }
 }
 
 /* ---------- Playback ---------- */
 function stopPlayback() {
   playToken++;
+  clearInterval(clockIv);
   clearTimer();
   $('#frame').replaceChildren(); $('#frame').classList.remove('wide');
   hint(null);
+}
+function pauseLbl(txt) {
+  $('#btnPause .lbl').textContent = txt;
+  const paused = /^resume/i.test(txt);
+  $('#btnPause').classList.toggle('on', paused);
+  $('#osdState').replaceChildren(paused ? h('span', { class: 'blink' }, h('i', { class: 'pz' }), ' Pause') : '▶ Play');
 }
 function hint(txt) { const el = $('#hint'); el.classList.toggle('hidden', !txt); if (txt) el.textContent = txt; }
 
 function advance(reason) {
   lastAdvance = Date.now();
+  if (brk) return endBreak();          // Next/skip during a break: start the next reel now
+  let prev = null;
   if (S.now) {
     const it = findItem(S.now.pid, S.now.id);
-    if (it) it.status = 'played';
+    if (it) { it.status = 'played'; prev = { name: S.players[S.now.pid].name, reacts: it.reacts || 0 }; }
     S.lastPid = S.now.pid;
   }
   stopPlayback();
   const pid = pickNext();
-  if (!pid) { S.now = null; broadcast(); return; }
+  if (!pid) { if (prev) lastEnd = Date.now(); S.now = null; broadcast(); return; }
   const it = pendingItem(pid);
+  // A break after each reel (time to talk about it); the next one downloads meanwhile
+  const gap = S.settings.gapSecs;
+  if (prev && gap !== 0) return startBreak(pid, it, prev);
+  // A reel shared shortly after the queue ran dry still waits out the rest of the break
+  const since = (Date.now() - lastEnd) / 1000, win = gap > 0 ? gap : 60;
+  if (reason === 'new' && gap !== 0 && since < win) return startBreak(pid, it, null, gap > 0 ? gap - since : -1);
+  playItem(pid, it);
+}
+function playItem(pid, it) {
   it.status = 'playing'; S.now = { pid, id: it.id };
   broadcast();
+  startClock();
+  pauseLbl('Pause');
   play(it);
+}
+// "SP 0:00:12" on-screen timecode: the video's own time, or time since the reel started
+let clockIv = null, clockT0 = 0;
+function startClock() {
+  clearInterval(clockIv); clockT0 = Date.now();
+  const tick = () => {
+    const v = $('#frame video'), t = Math.floor(v ? v.currentTime : (Date.now() - clockT0) / 1000);
+    $('#osdTime').textContent = 'SP 0:' + String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+  };
+  tick(); clockIv = setInterval(tick, 1000);
+}
+
+/* ---------- Break between reels ---------- */
+function startBreak(pid, it, prev, secs) {
+  S.now = null;
+  const total = S.settings.gapSecs; // seconds, or -1 = until the host presses Next
+  brk = { pid, id: it.id, total, left: secs ?? total, paused: false, prev, token: ++playToken };
+  prefetchMedia(it);
+  renderBreak(); broadcast();
+  brk.iv = setInterval(() => {
+    if (!brk) return;
+    if (!brk.paused && brk.total > 0) {
+      brk.left -= 0.25;
+      if (brk.left <= 0) return endBreak();
+    }
+    renderBreakTick();
+  }, 250);
+  watchReady(brk.token, it);
+}
+function endBreak() {
+  const b = brk; if (!b) return;
+  clearInterval(b.iv); brk = null;
+  $('#break').classList.add('hidden'); clearTimer();
+  // The reel picked for next may have been removed in the meantime
+  let pid = b.pid, it = findItem(b.pid, b.id);
+  if (!it || it.status !== 'queued') { it = pendingItem(b.pid); if (!it) { pid = pickNext(); it = pid && pendingItem(pid); } }
+  if (!it) { S.now = null; broadcast(); return; }
+  playItem(pid, it);
+}
+function toggleBreakPause() {
+  if (brk.total < 0) return toast('Press Next ▸ to start the next reel');
+  brk.paused = !brk.paused;
+  renderBreakTick(); broadcast();
+}
+function renderBreak() {
+  const it = findItem(brk.pid, brk.id);
+  $('#brkFrom').textContent = S.players[brk.pid]?.name || '';
+  $('#brkWhat').textContent = it ? PNAME[it.platform] : '';
+  $('#brkPrev').textContent = brk.prev ? 'That was from ' + brk.prev.name + (brk.prev.reacts ? ' · ' + brk.prev.reacts + ' reaction' + (brk.prev.reacts === 1 ? '' : 's') : '') : '';
+  $('#brkReady').textContent = canDirect(it || {}) ? 'Getting it ready…' : '';
+  $('#brkReady').classList.remove('ok');
+  $('#break').classList.remove('hidden');
+  renderBreakTick();
+}
+function renderBreakTick() {
+  if (!brk) return;
+  const hold = brk.total < 0;
+  $('#brkCount').textContent = hold ? '' : String(Math.max(0, Math.ceil(brk.left)));
+  $('#brkHelp').textContent = hold ? 'Press Next ▸ when you’re ready'
+    : brk.paused ? 'On hold · press Space (OK) to resume, Next ▸ to start now'
+    : 'Next ▸ starts it now · Space (OK) holds the countdown';
+  const pct = hold ? '0%' : Math.min(100, 100 - (brk.left / brk.total) * 100) + '%';
+  $('#tbar').style.width = pct; $('#stageBar').style.width = pct; $('#brkBar i').style.width = pct;
+  $('#brkTag').classList.toggle('blink', !brk.paused);
+  pauseLbl(brk.paused ? 'Resume' : 'Hold');
+}
+async function watchReady(token, it) {
+  // Show on the break screen when the next reel has finished downloading
+  if (!canDirect(it)) return;
+  for (let i = 0; i < 60; i++) {
+    let r; try { r = await prepareMedia(it.url); } catch { return; }
+    if (!brk || brk.token !== token) return;
+    if (r.status === 'ready') { $('#brkReady').textContent = '✓ Ready'; $('#brkReady').classList.add('ok'); return; }
+    if (r.status !== 'working') { $('#brkReady').textContent = 'Will use the ' + PNAME[it.platform] + ' player'; return; }
+    await sleep(1500);
+  }
 }
 
 function startTimer(secs, token) {
@@ -279,16 +422,19 @@ function startTimer(secs, token) {
     $('#tbar').style.width = pct; $('#stageBar').style.width = pct;
     if (timer.left <= 0) advance('timer');
   }, 250);
-  $('#btnPause').textContent = 'Pause timer';
+  pauseLbl('Pause timer');
 }
 function clearTimer() {
   if (timer) clearInterval(timer.iv);
   timer = null; $('#tbar').style.width = '0'; $('#stageBar').style.width = '0';
 }
 function togglePause() {
+  if (brk) return toggleBreakPause();
+  const v = $('#frame video');
+  if (v) { if (v.muted) unmuteVideo(v); else if (v.paused) v.play().catch(() => {}); else v.pause(); return; }
   if (!timer) return toast('No timer on this one');
   timer.paused = !timer.paused;
-  $('#btnPause').textContent = timer.paused ? 'Resume timer' : 'Pause timer';
+  pauseLbl(timer.paused ? 'Resume timer' : 'Pause timer');
 }
 
 function iframe(src) {
@@ -298,10 +444,111 @@ function iframe(src) {
 
 async function play(it) {
   const token = playToken;
+  if (canDirect(it)) return playDirect(it, token);
+  if (it.platform === 'facebook') return playFacebook(it, token);
+  if (it.platform === 'pinterest') return playPinterest(it, token);
   if (it.platform === 'youtube') return playYouTube(it, token);
   if (it.platform === 'tiktok') return playTikTok(it, token);
   if (it.platform === 'instagram') return playInstagram(it, token);
   return outCard(it, token, 'This kind of link can’t play on the big screen. Scan to open it on your phones.', 20);
+}
+
+/* ---------- Deck + settings (TV controls) ---------- */
+function syncGap() {
+  const v = $('#gapSecs').value, bs = [...document.querySelectorAll('#gapSlide button')];
+  bs.forEach((b, i) => { const on = b.dataset.v === v; b.setAttribute('aria-pressed', on); if (on) $('#gapSlide').style.setProperty('--i', i); });
+  $('#gapSlide').style.setProperty('--n', bs.length);
+}
+let deckT = null;
+const settingsOpen = () => !$('#settings').classList.contains('hidden');
+function pokeDeck() {
+  $('#host').classList.remove('deck-off');
+  clearTimeout(deckT);
+  deckT = setTimeout(() => {
+    const a = document.activeElement;
+    if (settingsOpen() || (a && a.closest && a.closest('#deck,#settings') && a !== document.body)) return pokeDeck();
+    $('#host').classList.add('deck-off');
+  }, 4000);
+}
+function toggleSettings(open = !settingsOpen()) {
+  $('#settings').classList.toggle('hidden', !open);
+  $('#btnSettings').setAttribute('aria-expanded', open); $('#btnSettings').classList.toggle('on', open);
+  if (open) { syncGap(); const f = $('#settings').querySelector('button,input:not([tabindex="-1"])'); if (TV && f) f.focus(); }
+  else if (document.activeElement && document.activeElement.closest('#settings')) $('#btnSettings').focus();
+  pokeDeck();
+}
+
+/* ---------- Downloaded reels (self-hosted media service) ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function prepareMedia(url) {
+  const r = await fetch(MEDIA.api + '?url=' + encodeURIComponent(url), { cache: 'no-store', headers: { 'X-Hyst-Key': store.get('hostKey', '') } });
+  if (r.status === 401 || r.status === 503) {
+    mediaKeyOk = false;
+    const j = await r.json().catch(() => ({}));
+    return { status: 'error', error: (j.error || 'Host key rejected') + '. Check the host key in Settings' };
+  }
+  return r.json();
+}
+function prefetchMedia(it) { if (canDirect(it)) prepareMedia(it.url).catch(() => {}); }
+
+async function playDirect(it, token) {
+  const box = h('div', { class: 'loading' }, h('div', null, h('div', { class: 'spin' }), h('p', null, 'Getting the ' + PNAME[it.platform] + ' reel ready…')));
+  $('#frame').append(box);
+  const t0 = Date.now(); let res;
+  for (;;) {
+    try { res = await prepareMedia(it.url); } catch { res = { status: 'error', error: 'Media service unreachable' }; }
+    if (token !== playToken) return;
+    if (res.status !== 'working') break;
+    if (Date.now() - t0 > 60000) { res = { status: 'error', error: 'Download is taking too long' }; break; }
+    await sleep(1200);
+    if (token !== playToken) return;
+  }
+  box.remove();
+  if (res.status !== 'ready') return directFallback(it, token, res.error);
+
+  const v = h('video', { class: 'reelvid', src: res.src, playsinline: '', preload: 'auto' });
+  $('#frame').append(v);
+  v.addEventListener('loadedmetadata', () => { if (v.videoWidth > v.videoHeight) $('#frame').classList.add('wide'); });
+  v.addEventListener('ended', () => { if (token === playToken) advance('ended'); });
+  v.addEventListener('error', () => { if (token === playToken) { v.remove(); directFallback(it, token, 'The video file didn’t play'); } });
+  v.addEventListener('timeupdate', () => {
+    if (token !== playToken || !v.duration) return;
+    const pct = (v.currentTime / v.duration * 100) + '%';
+    $('#tbar').style.width = pct; $('#stageBar').style.width = pct;
+  });
+  v.addEventListener('pause', () => { if (token === playToken && !v.ended) pauseLbl('Resume'); });
+  v.addEventListener('play', () => { if (token === playToken) pauseLbl('Pause'); });
+  try { await v.play(); }
+  catch {
+    // The browser blocks sound until someone interacts with the page: play muted, click for sound
+    if (token !== playToken) return;
+    v.muted = true;
+    try { await v.play(); } catch {}
+    hint('The browser blocked sound. Click the video (or press Enter) to unmute.');
+    v.addEventListener('click', () => unmuteVideo(v), { once: true });
+  }
+}
+function unmuteVideo(v) { v.muted = false; v.play().catch(() => {}); hint(null); }
+function directFallback(it, token, why) {
+  if (token !== playToken) return;
+  toast('Couldn’t download this reel' + (why ? ': ' + why : '') + '. Using the ' + PNAME[it.platform] + ' player.');
+  if (it.platform === 'instagram') return playInstagram(it, token);
+  if (it.platform === 'pinterest') return playPinterest(it, token);
+  if (it.platform === 'youtube') return playYouTube(it, token);
+  return playFacebook(it, token);
+}
+function playPinterest(it, token) {
+  if (!it.vid) return outCard(it, token, 'This Pinterest video can’t play here. Scan to open it on your phones.', 20);
+  iframe('https://assets.pinterest.com/ext/embed.html?id=' + it.vid);
+  hint('Click the video to play · next in ' + S.settings.igSecs + 's');
+  setTimeout(() => { if (token === playToken) hint(null); }, 7000);
+  startTimer(S.settings.igSecs, token);
+}
+function playFacebook(it, token) {
+  iframe('https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(it.url) + '&show_text=false&autoplay=true&width=560');
+  hint('Click the video to play · next in ' + S.settings.igSecs + 's');
+  setTimeout(() => { if (token === playToken) hint(null); }, 7000);
+  startTimer(S.settings.igSecs, token);
 }
 
 let ytP = null;
@@ -377,7 +624,7 @@ async function playTikTok(it, token) {
 
 function playInstagram(it, token) {
   const secs = S.settings.igSecs;
-  if (S.settings.igWin && !TV) {
+  if (S.settings.igWin && !TV && !MEDIA) {
     let ok = false;
     try {
       if (igWin && !igWin.closed) { igWin.location.href = it.url; ok = true; }
@@ -426,6 +673,11 @@ function floaty(e, name) {
   $('#stage').append(f); setTimeout(() => f.remove(), 2700);
 }
 
+function goFullscreen() {
+  // The click on Host lets us go full screen (and allows sound). Not needed inside the TV app.
+  if (TV || document.fullscreenElement) return;
+  try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); } catch {}
+}
 function fullscreen() {
   const d = document;
   try { if (d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen(); } catch {}
@@ -481,7 +733,7 @@ function dial() {
 function onPhoneMsg(d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'state') {
-    lastState = d;
+    lastState = d; d._rx = Date.now();
     const known = new Set(d.mine.map(i => i.id));
     const before = outbox.length;
     outbox = outbox.filter(o => !known.has(o.id));
@@ -513,9 +765,10 @@ let overlayT = null, overlayWait = null, lastSharedId = null;
 function sendOverlay(kind, st, msg) {
   const o = $('#sendOverlay');
   clearTimeout(overlayT); clearTimeout(overlayWait);
-  o.classList.remove('hidden', 'wait'); $('#sendOk').classList.add('hidden');
+  o.classList.remove('hidden', 'wait', 'done', 'err'); $('#sendOk').classList.add('hidden');
+  o.classList.add(kind === 'wait' ? 'wait' : kind === 'done' ? 'done' : 'err');
   if (kind === 'wait') {
-    o.classList.add('wait'); $('#sendTick').textContent = '➤';
+    $('#sendTick').textContent = '➤';
     $('#sendBig').textContent = 'Sending to the TV…'; $('#sendSmall').textContent = 'Room ' + me.code;
     overlayWait = setTimeout(() => {
       $('#sendBig').textContent = 'Can’t reach the TV';
@@ -535,26 +788,35 @@ function sendOverlay(kind, st, msg) {
   }
 }
 
+let phoneTick = null;
 function renderPhone() {
   const st = lastState;
-  if (st && st.now) {
+  clearTimeout(phoneTick);
+  if (st && st.brk) {
+    const left = st.brk.left == null ? null : Math.max(0, Math.ceil(st.brk.left - (Date.now() - st._rx) / 1000));
+    $('#pNowLbl').textContent = 'Break · talk about that one';
+    $('#pNowFrom').textContent = (st.brk.mine ? 'Your reel is next' : 'Next up: from ' + st.brk.from) + (left != null ? ' in ' + left + 's' : '');
+    if (left) phoneTick = setTimeout(renderPhone, 1000);
+  } else if (st && st.now) {
     $('#pNowLbl').textContent = 'On the TV now';
     $('#pNowFrom').textContent = st.now.mine ? 'Your reel! (' + PNAME[st.now.platform] + ')' : 'from ' + st.now.from;
   } else { $('#pNowLbl').textContent = 'On the TV'; $('#pNowFrom').textContent = st ? 'Nothing playing. Add a reel!' : 'Waiting…'; }
   $('#pPos').textContent = st && st.pos ? (st.pos === 'next round' ? 'Your next reel plays next round' : 'Your next reel: #' + st.pos + ' in this round') : '';
   const ul = $('#pMine'); ul.replaceChildren();
   const items = [...(st ? st.mine : []), ...outbox.map(o => ({ ...o, status: 'sending' }))];
-  for (const it of items.slice().reverse()) {
+  items.slice().reverse().forEach((it, i) => {
     const label = { queued: 'waiting', playing: 'on TV', played: 'shown', sending: 'sending…' }[it.status];
-    ul.append(h('li', null,
-      h('span', null, h('a', { href: it.url, target: '_blank', rel: 'noopener' }, PNAME[it.platform] + ' · ' + it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 34))),
-      h('span', { style: 'display:flex;gap:6px;align-items:center' }, h('span', { class: 'tag ' + it.status }, label),
-        it.status === 'queued' ? h('button', { type: 'button', onclick: () => psend({ t: 'remove', id: it.id }) }, 'Remove') : null,
-        it.status === 'sending' ? h('button', { type: 'button', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null)));
-  }
+    ul.append(h('li', { class: 'mytape' },
+      h('a', { href: it.url, target: '_blank', rel: 'noopener' }, 'Tape ' + (items.length - i) + ' · ' + PNAME[it.platform],
+        h('small', null, it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38))),
+      h('span', { class: 'end' }, h('span', { class: 'tag ' + it.status }, label),
+        it.status === 'queued' ? h('button', { type: 'button', class: 'key small', onclick: () => psend({ t: 'remove', id: it.id }) }, 'Remove') : null,
+        it.status === 'sending' ? h('button', { type: 'button', class: 'key small', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null)));
+  });
   $('#pMineEmpty').classList.toggle('hidden', items.length > 0);
   const pl = $('#pPlayers'); pl.replaceChildren();
-  for (const p of st ? st.players : []) pl.append(h('li', null, h('span', null, h('span', { class: 'dot' + (p.online ? ' on' : '') }), p.name + (p.me ? ' (you)' : '')), h('span', { class: 'mute' }, p.queued + ' waiting')));
+  (st ? st.players : []).forEach((p, i) => pl.append(h('li', { class: 'spine' + (p.online ? '' : ' off'), style: '--c:' + STRIPES[i % STRIPES.length] },
+    h('i'), h('span', { class: 'lbl' }, p.name + (p.me ? ' (you)' : '')), h('span', { class: 'meta' }, (p.online ? '' : 'Offline · ') + p.queued + ' waiting'))));
 }
 
 /* PWA install (gives the Share-menu entry on Android) */
@@ -576,10 +838,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   // home
   const saved = store.get('host');
   if (saved && saved.code && Date.now() - saved.created < 12 * 3600e3) {
-    const b = $('#btnResume'); b.classList.remove('hidden'); b.textContent = 'Resume room ' + saved.code;
-    b.addEventListener('click', () => startHost(saved));
+    const b = $('#btnResume'); b.classList.remove('hidden'); b.replaceChildren(h('span', { class: 'glyph' }, '⏏'), 'Resume room ' + saved.code);
+    b.addEventListener('click', () => { goFullscreen(); startHost(saved); });
   }
-  $('#btnHost').addEventListener('click', () => startHost(null));
+  $('#btnHost').addEventListener('click', () => { goFullscreen(); startHost(null); });
   $('#joinForm').addEventListener('submit', e => {
     e.preventDefault();
     const c = $('#joinCode').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
@@ -592,22 +854,45 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   $('#btnNext').addEventListener('click', () => advance('host'));
   $('#btnPause').addEventListener('click', togglePause);
   $('#btnFull').addEventListener('click', fullscreen);
+  $('#btnSettings').addEventListener('click', () => toggleSettings());
+  for (const ev of ['mousemove', 'pointerdown', 'touchstart', 'wheel']) document.addEventListener(ev, () => { if (S && !$('#host').classList.contains('hidden')) pokeDeck(); }, { passive: true });
   $('#igSecs').addEventListener('change', e => { S.settings.igSecs = +e.target.value; saveHost(); });
   $('#igWin').addEventListener('change', e => { S.settings.igWin = e.target.checked; saveHost(); if (e.target.checked) toast('Sign in to Instagram in this browser first'); });
+  $('#gapSlide').addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]'); if (!b) return;
+    $('#gapSecs').value = b.dataset.v; $('#gapSecs').dispatchEvent(new Event('change'));
+  });
+  $('#gapSecs').addEventListener('change', syncGap);
+  $('#gapSecs').addEventListener('change', e => {
+    S.settings.gapSecs = Number(e.target.value); saveHost();
+    if (brk && S.settings.gapSecs === 0) endBreak();
+    else if (brk) { brk.total = S.settings.gapSecs; brk.left = Math.max(0, S.settings.gapSecs); brk.paused = false; renderBreakTick(); broadcast(); }
+  });
+  $('#hostKey').addEventListener('change', e => {
+    const k = e.target.value.trim(); store.set('hostKey', k); mediaKeyOk = true;
+    toast(k ? 'Host key saved' : 'Host key removed');
+    if (k && S) for (const pid of S.order) for (const it of S.players[pid].items) if (it.status === 'queued') prefetchMedia(it);
+  });
   $('#anySkip').addEventListener('change', e => { S.settings.anySkip = e.target.checked; saveHost(); });
   $('#btnEnd').addEventListener('click', () => { store.del('host'); try { peer && peer.destroy(); } catch {} location.href = BASE; });
   document.addEventListener('keydown', e => {
     if ($('#host').classList.contains('hidden')) return;
+    const wasHidden = $('#host').classList.contains('deck-off');
+    pokeDeck();
+    if (e.key === 'Escape' && settingsOpen()) { e.preventDefault(); toggleSettings(false); return; }
     if (TV && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-      // TV remote: up/down walks through the side panel controls
-      const f = [...document.querySelectorAll('#side button, #side select, #side input, #side summary')].filter(el => el.offsetParent !== null);
+      // TV remote: up/down walks through the deck keys and (when open) the settings
+      e.preventDefault();
+      if (wasHidden && !document.activeElement.closest?.('#deck,#settings')) { $('#btnNext').focus(); return; } // first press just shows the deck
+      const f = [...document.querySelectorAll('#deck .key, #settings button, #settings input:not([tabindex="-1"]), #settings select:not([tabindex="-1"])')]
+        .filter(el => el.offsetParent !== null || el.type === 'checkbox' && el.closest('label').offsetParent !== null);
       let i = f.indexOf(document.activeElement);
       i = e.key === 'ArrowDown' ? Math.min(f.length - 1, i + 1) : Math.max(0, i - 1);
       if (f[i]) { f[i].focus(); f[i].scrollIntoView({ block: 'nearest' }); }
-      e.preventDefault(); return;
+      return;
     }
     if (TV && e.key === 'Enter' && e.target.type === 'checkbox') { e.preventDefault(); e.target.click(); return; }
-    if (e.key === 'Enter' && (e.target === document.body || !e.target.closest('#side'))) { e.preventDefault(); togglePause(); return; }
+    if (e.key === 'Enter' && (e.target === document.body || !e.target.closest('#deck,#settings'))) { e.preventDefault(); togglePause(); return; }
     if (e.target.closest('input,select,textarea')) return;
     if (e.key === 'ArrowRight' || e.key === 'n' || e.key === 'N' || e.key === 'MediaTrackNext') { e.preventDefault(); advance('key'); }
     else if (e.key === ' ' || e.key === 'MediaPlayPause') { e.preventDefault(); togglePause(); }
@@ -635,7 +920,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   $('#btnInstall').addEventListener('click', async () => { if (!deferredInstall) return; deferredInstall.prompt(); deferredInstall = null; });
 
   // native app hooks
-  window.__hystKey = k => { if (!S) return; if (k === 'next') { if (Date.now() - lastAdvance > 600) advance('remote'); } else if (k === 'pause') togglePause(); };
+  window.__hystKey = k => { if (!S) return; pokeDeck(); if (k === 'next') { if (Date.now() - lastAdvance > 600) advance('remote'); } else if (k === 'pause') togglePause(); };
   window.__hystScanned = text => {
     const t = String(text || '');
     const m = t.match(/[?&]join=([A-Za-z]{4})/) || t.trim().match(/^([A-Za-z]{4})$/);
@@ -650,7 +935,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     document.body.classList.add('tv');
     for (const id of ['#btnFull', '#igWinRow']) $(id).classList.add('hidden');
     $('#btnSite').classList.toggle('hidden', !window.HystTV);
-    $('#keys').textContent = 'Remote: ▶ next · OK pause timer · ▲▼ menu';
+    $('#keys').textContent = 'Remote: ▶ next · OK pause / hold break · ▲▼ controls · OK on ⚙ closes this';
   }
   if (APP) {
     $('#hostCard').classList.add('hidden'); $('#btnScan').classList.remove('hidden'); $('#appSetWrap').classList.remove('hidden');

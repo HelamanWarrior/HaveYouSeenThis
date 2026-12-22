@@ -1,0 +1,9 @@
+{
+  "name": "haveyouseenthis-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebSocket message relay for self-hosted HaveYouSeenThis",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

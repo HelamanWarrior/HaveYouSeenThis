@@ -1,0 +1,5 @@
+.env
+media-cache/
+__pycache__/
+selfhost.patch
+*.bak

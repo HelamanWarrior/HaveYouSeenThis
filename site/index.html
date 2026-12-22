@@ -2,276 +2,618 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HaveYouSeenThis</title>
 <meta name="description" content="Everyone sends their saved reels, the TV plays them in fair, shuffled turns.">
-<meta name="theme-color" content="#1b0b16">
+<meta name="theme-color" content="#131016">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Lite mode for weak TV boxes / old phones: same look, minus the costly effects.
+  // Auto-detected; ?lite=1 or ?lite=0 forces it (remembered on this device).
+  (() => {
+    try {
+      const q = new URLSearchParams(location.search).get('lite');
+      if (q === '1' || q === '0') localStorage.setItem('hyst.lite', q);
+      const forced = localStorage.getItem('hyst.lite');
+      const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2 ||
+        (navigator.connection && navigator.connection.saveData) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (forced === '1' || (forced !== '0' && weak)) document.documentElement.classList.add('lite');
+    } catch {}
+  })();
+</script>
 <style>
-:root{--bg:#1b0b16;--panel:#2a1222;--line:#4a2440;--ink:#fff1ea;--mute:#cfa9b9;--acc:#ff4f6d;--acc2:#ffd166;--ok:#7be3b0;color-scheme:dark}
+/* =====================================================================
+   REWIND: a modern, physical take on VHS (see styleguide.html)
+   ===================================================================== */
+@font-face{font-family:'Archivo';font-style:normal;font-weight:400 800;font-stretch:90% 125%;font-display:swap;src:url(fonts/archivo.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Bungee';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/bungee.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'Permanent Marker';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/permanent-marker.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'VT323';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/vt323.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+:root{
+  --tape:#131016; --shell:#221e27; --shell-2:#2c2732; --edge:#09070b;
+  --cream:#f2e7d0; --cream-2:#e3d4b4; --rule:#c8b58e; --ink:#1d2b72; --ink-red:#b3242f;
+  --s1:#ff8a1f; --s2:#f2384f; --s3:#d02a8b; --s4:#6c3cc2; --s5:#1fc4e6;
+  --osd:#f1f7ff; --vfd:#86faff; --vfd-dim:#1d4a50; --blue:#1d3fd8; --rec:#ff2f3c; --led:#5dff8a; --lcd-ink:#26301c;
+  --text:#efe8f3; --mute:#a99fb4;
+  --stripes:linear-gradient(180deg,var(--s1) 0 20%,var(--s2) 20% 40%,var(--s3) 40% 60%,var(--s4) 60% 80%,var(--s5) 80% 100%);
+  --noise:url("data:image/png;base64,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");
+  color-scheme:dark;
+}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.brand{font-family:Unbounded,Inter,sans-serif;line-height:1.05;margin:0}
+html{background:var(--tape)}
+body{margin:0;color:var(--text);font:400 16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;
+  background:var(--noise),radial-gradient(120% 70% at 50% 0,#2a2030 0,var(--tape) 900px) no-repeat,var(--tape)}
+h1,h2,h3{margin:0;line-height:1.05}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:14px;padding:12px 18px;min-height:44px;background:var(--panel);font-weight:700}
-button.primary,.btn.primary{background:var(--acc);color:#fff}
-.btn{display:inline-flex;align-items:center;justify-content:center;border-radius:14px;padding:12px 18px;min-height:44px;font-weight:700;text-decoration:none}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
-input,select{background:#12060f;border:2px solid var(--line);border-radius:14px;padding:12px 14px;min-height:48px;font-size:16px;width:100%}
+button{cursor:pointer}
+a{color:var(--vfd)}
 .hidden{display:none!important}
 .mute{color:var(--mute)}
-.q{background:#fff;border-radius:16px;padding:10px;line-height:0}.q svg{width:100%;height:auto;display:block}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;z-index:50;max-width:90vw}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.t-label{display:block;font:700 11px/1.3 Archivo;font-stretch:125%;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.blink{animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+
+/* ---------- plastic shells ---------- */
+.shell{position:relative;background:var(--noise),linear-gradient(180deg,var(--shell-2),var(--shell));border-radius:18px;padding:24px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),inset 0 -2px 0 rgba(0,0,0,.4),0 18px 40px -18px rgba(0,0,0,.8),0 2px 0 var(--edge)}
+.screws::before,.screws::after{content:"";position:absolute;top:12px;width:9px;height:9px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#8d8794,#3a3540 70%);box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)}
+.screws::before{left:12px}.screws::after{right:12px}
+.bay{border-radius:16px;padding:16px;background:#151218;box-shadow:inset 0 2px 8px rgba(0,0,0,.65),0 1px 0 rgba(255,255,255,.05)}
+
+/* ---------- piano keys ---------- */
+.key{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;min-width:88px;min-height:60px;padding:16px 16px 10px;border-radius:8px 8px 12px 12px;
+  font:800 12px/1 Archivo;font-stretch:125%;letter-spacing:.14em;text-transform:uppercase;color:#e9e3ee;text-decoration:none;text-align:center;
+  background:linear-gradient(180deg,#4b4553,#2d2833 85%);
+  box-shadow:0 7px 0 #0f0c12,0 12px 18px -4px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -3px 6px rgba(0,0,0,.35);
+  transition:transform .07s,box-shadow .07s;-webkit-tap-highlight-color:transparent}
+.key .glyph{display:block;font-size:19px;letter-spacing:0;line-height:1}
+.key::before{content:"";position:absolute;top:8px;left:10px;width:7px;height:7px;border-radius:50%;background:#2a3a2e;box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
+.key.on::before{background:var(--led);box-shadow:0 0 8px var(--led)}
+.key:active,.key.on{transform:translateY(5px);box-shadow:0 2px 0 #0f0c12,0 4px 8px -2px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 4px rgba(0,0,0,.35)}
+.key.cream{color:var(--tape);background:linear-gradient(180deg,#fbf3e2,#d9c9a6 90%);box-shadow:0 7px 0 #9e8c66,0 12px 18px -4px rgba(0,0,0,.6),inset 0 1px 0 #fff}
+.key.cream:active,.key.cream.on{box-shadow:0 2px 0 #9e8c66,0 4px 8px -2px rgba(0,0,0,.6),inset 0 1px 0 #fff}
+.key.hot{color:#fff;background:linear-gradient(180deg,#ff6a3a,#e2274d 90%);box-shadow:0 7px 0 #8a1430,0 14px 24px -6px rgba(226,39,77,.55),inset 0 1px 0 rgba(255,255,255,.4)}
+.key.hot:active,.key.hot.on{box-shadow:0 2px 0 #8a1430,0 4px 10px -2px rgba(226,39,77,.5),inset 0 1px 0 rgba(255,255,255,.3)}
+.key.big{flex-direction:row;gap:12px;min-height:70px;padding:0 26px;font-size:14px}
+.key.big .glyph{font-size:22px}
+.key.wide{width:100%}
+.key.small{min-width:0;min-height:34px;padding:8px 10px 6px;font-size:10px;border-radius:6px;box-shadow:0 4px 0 #0f0c12,inset 0 1px 0 rgba(255,255,255,.18)}
+.key.small::before{display:none}
+.key.small:active{transform:translateY(3px);box-shadow:0 1px 0 #0f0c12}
+.key:focus-visible{outline:3px solid var(--vfd);outline-offset:4px}
+.key[disabled]{opacity:.5;pointer-events:none}
+.pz{display:inline-block;width:.7em;height:.8em;vertical-align:-.05em;background:linear-gradient(90deg,currentColor 0 35%,transparent 35% 65%,currentColor 65%)}
+
+/* ---------- switches + fields ---------- */
+.slide{--n:9;--i:2;position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);padding:5px;border-radius:12px;margin-top:10px;
+  background:#0f0d12;box-shadow:inset 0 3px 8px rgba(0,0,0,.8),inset 0 -1px 0 rgba(255,255,255,.06);user-select:none}
+.slide button{position:relative;z-index:1;border:0;background:none;padding:13px 0;font:800 12px/1 Archivo;font-stretch:110%;letter-spacing:.04em;color:var(--mute);text-transform:uppercase;border-radius:8px}
+.slide button[aria-pressed=true]{color:var(--tape)}
+.slide button:focus-visible{outline:3px solid var(--vfd);outline-offset:1px}
+.slide .thumb{position:absolute;top:5px;bottom:5px;left:calc(5px + (100% - 10px) / var(--n) * var(--i));width:calc((100% - 10px) / var(--n));border-radius:8px;
+  background:repeating-linear-gradient(90deg,transparent 0 5px,rgba(0,0,0,.12) 5px 6px),linear-gradient(180deg,#fff8ea,#cdbd99);
+  box-shadow:0 3px 0 #8e7d58,0 6px 12px rgba(0,0,0,.6),inset 0 1px 0 #fff;transition:left .22s cubic-bezier(.3,1.4,.5,1)}
+.rocker{display:flex;align-items:center;gap:14px;cursor:pointer;user-select:none;position:relative}
+.rocker input{position:absolute;opacity:0;width:1px;height:1px}
+.rocker .r{position:relative;flex:none;width:86px;height:46px;border-radius:10px;background:#0f0d12;box-shadow:inset 0 3px 8px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.06)}
+.rocker .r::before{content:"OFF";position:absolute;inset:5px;border-radius:7px;display:flex;align-items:center;justify-content:flex-end;padding:0 11px;
+  font:800 11px Archivo;font-stretch:125%;letter-spacing:.12em;color:#8f879a;
+  background:linear-gradient(90deg,#57505f 0%,#3a3442 48%,#25212a 52%,#2d2833 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 3px 6px rgba(0,0,0,.5)}
+.rocker input:checked + .r::before{content:"ON";justify-content:flex-start;color:var(--tape);background:linear-gradient(90deg,#c9b991 0%,#e2d3b0 48%,#fff6e2 52%,#efe2c4 100%)}
+.rocker input:focus-visible + .r{outline:3px solid var(--vfd);outline-offset:3px}
+.rocker .txt{font-size:15px;line-height:1.3}
+.sticker-field{display:block}
+.sticker-field > span{display:block;margin-bottom:10px}
+.sticker{width:100%;border:0;border-radius:4px;padding:10px 16px 12px;font:400 28px/1.2 "Permanent Marker",cursive;color:var(--ink);
+  background:linear-gradient(var(--rule),var(--rule)) 16px calc(100% - 9px)/calc(100% - 32px) 1.5px no-repeat,var(--cream);
+  box-shadow:0 3px 0 var(--rule),0 10px 20px -8px rgba(0,0,0,.6);transform:rotate(-1deg)}
+.sticker::placeholder{color:#b3a37f}
+.sticker:focus{outline:3px solid var(--vfd);outline-offset:4px}
+.sticker.mono{font:400 22px/1.2 VT323,monospace;letter-spacing:.06em;padding-bottom:10px}
+.inset{width:100%;min-height:52px;border:0;border-radius:10px;padding:12px 14px;font-size:16px;color:var(--text);background:#0f0d12;box-shadow:inset 0 3px 8px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.06)}
+.inset:focus{outline:3px solid var(--vfd);outline-offset:2px}
+select.inset{appearance:none;background:#0f0d12 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0h12L6 8z' fill='%23a99fb4'/%3E%3C/svg%3E") no-repeat right 14px center}
+
+/* ---------- glowing displays ---------- */
+.vfd{display:inline-grid;align-items:end;gap:4px 14px;padding:14px 22px;border-radius:12px;color:var(--vfd);
+  background:radial-gradient(120% 140% at 30% 0%,#0c2226,#040a0b 70%);box-shadow:inset 0 0 0 2px #000,inset 0 2px 14px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08)}
+.vfd .ch{font:22px/1 VT323;opacity:.7}
+.vfd .code{font:72px/.8 VT323,monospace;letter-spacing:.12em;text-shadow:0 0 6px var(--vfd),0 0 22px rgba(134,250,255,.45)}
+.lcd{border-radius:10px;padding:12px 14px;background:linear-gradient(180deg,#c6d4ae,#a9b98f);color:var(--lcd-ink);font:22px/1.15 VT323,monospace;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.08)}
+.lcd small{display:block;font-size:16px;opacity:.72;letter-spacing:.08em;text-transform:uppercase}
+.osd{font-family:VT323,monospace;color:var(--osd);letter-spacing:.04em;line-height:1;text-transform:uppercase;
+  text-shadow:2px 0 rgba(255,40,90,.6),-2px 0 rgba(40,220,255,.6),0 0 10px rgba(220,240,255,.35)}
+
+/* ---------- cassettes + spines + stickers ---------- */
+.cassette{contain:layout paint;--w:300px;position:relative;width:var(--w);aspect-ratio:187/103;border-radius:12px;
+  background:var(--noise),linear-gradient(180deg,#2f2a35,#17141b);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -3px 0 rgba(0,0,0,.5),0 4px 0 #08060a,0 22px 36px -14px rgba(0,0,0,.9)}
+.cassette .label{position:absolute;left:6%;right:6%;top:6%;height:44%;border-radius:4px;padding:4.5% 6% 0;overflow:hidden;background:var(--cream)}
+.cassette .label::before{content:"";position:absolute;left:0;right:0;top:0;height:16%;background:var(--stripes)}
+.cassette .label b{position:relative;display:block;margin-top:3%;padding-bottom:1%;border-bottom:1.5px solid var(--rule);font:400 calc(var(--w) * .075)/1.05 "Permanent Marker";color:var(--ink);transform:rotate(-2deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cassette .label small{position:relative;display:block;margin-top:1%;font:700 calc(var(--w) * .033)/1.3 Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#6a5d43}
+.cassette .window{position:absolute;left:20%;right:20%;bottom:11%;height:33%;border-radius:8px;display:flex;justify-content:space-between;align-items:center;padding:0 5%;
+  background:linear-gradient(180deg,rgba(20,16,24,.95),rgba(40,34,46,.9));box-shadow:inset 0 3px 8px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08)}
+.reel{position:relative;width:38%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.reel .wind{position:absolute;inset:calc(50% - var(--r,40%));border-radius:50%;background:radial-gradient(circle,#4a3328 60%,#2d1e17 100%)}
+.reel .hub{position:relative;width:50%;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,#1b1720 0 22%,transparent 23%),repeating-conic-gradient(#ece6f0 0 14deg,#8d8794 14deg 60deg);box-shadow:0 0 0 2px #cfc8d6}
+.cassette.playing .hub{animation:spin 1.6s linear infinite;will-change:transform}
+.cassette.playing .reel:last-child .hub{animation-duration:2.4s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.cassette .holes{position:absolute;bottom:4%;left:40%;right:40%;height:6%;display:flex;justify-content:space-between}
+.cassette .holes i{width:14%;border-radius:2px;background:#0a080c}
+.spine{display:grid;grid-template-columns:10px minmax(0,1fr) auto;align-items:center;gap:12px;height:48px;padding-right:12px;border-radius:6px;overflow:hidden;
+  background:var(--noise),linear-gradient(180deg,#2e2934,#1f1b24);box-shadow:0 3px 0 #0a080c,inset 0 1px 0 rgba(255,255,255,.08)}
+.spine > i{height:100%;background:var(--c,var(--s2))}
+.spine .lbl{height:70%;display:flex;align-items:center;padding:0 12px;border-radius:3px;background:var(--cream);
+  font:400 20px/1 "Permanent Marker";color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spine .meta{font:18px/1 VT323;color:var(--mute);letter-spacing:.06em;text-align:right;text-transform:uppercase;white-space:nowrap}
+.spine .meta b{color:var(--vfd);font-weight:400}
+.spine.now{box-shadow:0 3px 0 #0a080c,0 0 0 2px var(--led),0 0 20px rgba(93,255,138,.25)}
+.spine.now .meta b{color:var(--led)}
+.spine.off .lbl{opacity:.55}
+.qr-sticker{position:relative;aspect-ratio:1;padding:10px;border-radius:6px;background:var(--cream);transform:rotate(-3deg);box-shadow:0 6px 0 var(--rule),0 18px 30px rgba(0,0,0,.6);line-height:0}
+.qr-sticker svg{width:100%;height:auto;display:block}
+.qr-sticker svg rect{fill:transparent}.qr-sticker svg path{fill:var(--tape)}
+
+/* =====================================================================
+   HOME: the sleeve
+   ===================================================================== */
+#home{min-height:100%;padding:clamp(14px,4vw,48px);display:grid;place-items:center}
+.home-wrap{width:min(1180px,100%);display:grid;gap:22px}
+.sleeve{position:relative;overflow:hidden;border-radius:22px;min-height:clamp(380px,54vh,520px);padding:clamp(24px,4vw,44px);display:grid;align-content:space-between;gap:24px;
+  background:var(--noise),linear-gradient(160deg,#1d1922,#0e0c11);box-shadow:0 30px 70px -30px #000,inset 0 0 0 1px rgba(255,255,255,.05)}
+.sleeve .band{position:absolute;right:-12%;top:-30%;width:62%;height:170%;background:var(--stripes);transform:rotate(24deg);box-shadow:-30px 0 60px rgba(0,0,0,.45)}
+.sleeve > *{position:relative}
+.sleeve .band{position:absolute}
+.spec{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font:700 12px/1 Archivo;font-stretch:125%;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);padding-right:110px}
+.spec b{color:var(--text);border:1.5px solid currentColor;border-radius:4px;padding:5px 7px}
+.logo{font:400 clamp(44px,8.4vw,104px)/.86 Bungee,sans-serif;transform:skewX(-9deg);transform-origin:left;
+  background:linear-gradient(180deg,#ffffff 0%,#dfe3ea 40%,#6e7584 50%,#cfd5df 58%,#ffffff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 #0b090d) drop-shadow(0 10px 20px rgba(0,0,0,.6))}
+.logo small{display:block;font-size:.42em;letter-spacing:.04em}
+.tagline{font:500 clamp(17px,2vw,22px)/1.35 Archivo;font-stretch:92%;max-width:34ch;margin:18px 0 0}
+.hq{position:absolute;right:clamp(18px,3vw,40px);top:clamp(18px,3vw,40px);width:88px;height:88px;border-radius:50%;display:grid;place-items:center;text-align:center;
+  background:var(--cream);color:var(--tape);font:400 28px/0.9 Bungee;box-shadow:0 6px 0 var(--rule),0 16px 30px rgba(0,0,0,.5);transform:rotate(-12deg)}
+.hq span{display:block;font:800 9px/1.2 Archivo;font-stretch:125%;letter-spacing:.14em}
+.sleeve .tapes{position:absolute;right:6%;bottom:9%;width:300px;height:250px;pointer-events:none}
+.sleeve .tapes .cassette{position:absolute;--w:230px}
+.home-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
+.home-cards h2{font:400 clamp(20px,2.4vw,26px)/1.1 Bungee;margin:8px 0 8px}
+.home-cards p{margin:0 0 20px;color:var(--mute);max-width:46ch}
+.keys-row{display:flex;gap:16px;flex-wrap:wrap}
+.join-form{display:flex;gap:16px;flex-wrap:wrap;align-items:stretch}
+.vfd-input{display:flex;align-items:flex-end;gap:10px;padding:8px 18px 10px;border-radius:12px;cursor:text;
+  background:radial-gradient(120% 140% at 30% 0%,#0c2226,#040a0b 70%);box-shadow:inset 0 0 0 2px #000,inset 0 2px 14px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08)}
+.vfd-input span{font:20px/1.6 VT323;color:var(--vfd);opacity:.7}
+.vfd-input input{width:5.6ch;border:0;background:none;padding:0;font:56px/1 VT323,monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--vfd);caret-color:var(--vfd);
+  text-shadow:0 0 6px var(--vfd),0 0 18px rgba(134,250,255,.4)}
+.vfd-input input::placeholder{color:var(--vfd-dim);text-shadow:none}
+.vfd-input input:focus{outline:none}
+.vfd-input:focus-within{outline:3px solid var(--vfd);outline-offset:3px}
+#btnScan{margin-top:18px}
+@media (max-width:900px){.sleeve .tapes{display:none}}
+@media (max-width:640px){.sleeve{min-height:0}.sleeve .band{right:-40%;width:70%;opacity:.8}.hq{width:62px;height:62px;font-size:19px}.hq span{font-size:7px}.spec{padding-right:64px}.keys-row .key.big,.join-form .key.big{flex:1 1 100%}.vfd-input{flex:1 1 100%;justify-content:center}}
+
+/* =====================================================================
+   HOST: the TV (immersive)
+   ===================================================================== */
+body[data-screen=host]{overflow:hidden}
+#host{position:fixed;inset:0;overflow:hidden;background:#050406;--fw:calc(100vh * 9 / 16);--side:calc((100vw - var(--fw)) / 2)}
+#stage{position:absolute;inset:0;display:grid;place-items:center;background:var(--noise),radial-gradient(70% 90% at 50% 50%,#1b1620,#050406)}
+#frame{height:100%;aspect-ratio:9/16;max-width:100%;position:relative;background:#000;z-index:1;box-shadow:0 0 80px rgba(0,0,0,.9)}
+#frame.wide{aspect-ratio:auto;width:100%}
+#frame iframe,#frame>div{position:absolute;inset:0;width:100%;height:100%;border:0}
+#frame video.reelvid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;cursor:pointer}
+#frame .loading{display:grid;place-items:center;text-align:center;padding:24px}
+#frame .loading p{font:3.2vh/1.2 VT323;color:var(--osd);text-transform:uppercase;letter-spacing:.05em}
+.spin{width:11vh;height:11vh;margin:0 auto 2.4vh;border-radius:50%;animation:spin 1.4s linear infinite;
+  background:radial-gradient(circle,#1b1720 0 16%,transparent 17%),repeating-conic-gradient(#ece6f0 0 14deg,#6d6775 14deg 60deg);box-shadow:0 0 0 .5vh #cfc8d6,0 0 0 2.2vh #3a2a22}
+/* left: who sent it */
+.osd-col{position:absolute;z-index:3;left:0;top:0;bottom:0;width:var(--side);padding:6vh 3vw 6vh;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+#osdState{font-size:4vh}
+.osd-from{display:grid;gap:1.2vh}
+#roundLbl{font-size:2.6vh;opacity:.85}
+#nowFrom{font-size:7.4vh;line-height:.9;overflow-wrap:anywhere}
+#nowWhat{font-size:2.8vh;opacity:.9}
+#osdTime{font-size:3.4vh}
+/* right: the shelf + join */
+.rail{position:absolute;z-index:3;right:0;top:0;bottom:0;width:var(--side);padding:6vh 2.6vw 6vh;display:flex;flex-direction:column;gap:1.6vh}
+.rail h3{font-size:2.6vh;font-weight:400}
+#upNext{display:grid;gap:1.1vh;list-style:none;margin:0;padding:0}
+#upNext .spine{height:5.6vh;gap:1vw}
+#upNext .spine .lbl{font-size:2.6vh}
+#upNext .spine .meta{font-size:2.1vh}
+#upNext .more{font:2.2vh VT323;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
+.join-mini{display:flex;align-items:center;gap:1.6vw;margin-bottom:2.4vh}
+.join-mini .qr-sticker{width:15vh;flex:none;padding:1.2vh}
+.join-mini .osd{font-size:2.2vh}
+.join-mini .vfd{padding:1vh 1.2vw;margin:.8vh 0}
+.join-mini .vfd .code{font-size:6vh}
+.join-mini small{display:block;font:1.9vh/1.2 VT323;color:var(--mute);letter-spacing:.04em;overflow-wrap:anywhere}
+/* landscape video, or a narrow window: no side columns */
+#stage:has(#frame.wide) .rail{display:none}
+#stage:has(#frame.wide) .osd-col{width:auto;bottom:auto;padding:3vh 3vw;background:linear-gradient(rgba(0,0,0,.55),transparent);right:0}
+#stage:has(#frame.wide) #osdTime{display:none}
+@media (max-aspect-ratio:5/4){.rail{display:none}.osd-col{width:auto;bottom:auto;right:0;padding:3vh 4vw;background:linear-gradient(rgba(0,0,0,.6),transparent)}#osdTime{display:none}}
+/* messages on the TV */
+#hint{position:absolute;left:50%;bottom:15vh;transform:translateX(-50%);z-index:8;max-width:80%;text-align:center;
+  font:3vh/1.15 VT323;letter-spacing:.04em;text-transform:uppercase;color:var(--osd);background:rgba(10,8,14,.85);padding:1.2vh 2vw;border-left:.7vh solid var(--s5)}
+#stageBar{position:absolute;left:0;bottom:0;height:.7vh;background:var(--s5);z-index:7;width:0;box-shadow:0 0 12px var(--s5)}
+.floaty{position:absolute;bottom:10vh;font-size:7vh;z-index:7;pointer-events:none;animation:rise 2.6s ease-out forwards;text-align:center;line-height:1}
+.floaty small{display:block;margin-top:.6vh;font:2.4vh VT323;letter-spacing:.06em;text-transform:uppercase;color:var(--osd);background:rgba(0,0,0,.6);padding:.2vh .6vw}
+@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-4vh) scale(1.1)}100%{transform:translateY(-60vh) scale(1);opacity:0}}
+/* link that can't play: a label sticker with a QR code */
+.card.out{display:grid;gap:2vh;justify-items:center;text-align:center;max-width:min(560px,90%);padding:4vh 3vw;border-radius:6px;background:var(--cream);color:var(--ink);transform:rotate(-1.5deg);box-shadow:0 6px 0 var(--rule),0 24px 40px rgba(0,0,0,.6)}
+.card.out h2{font:400 3.6vh/1 Bungee;color:var(--tape)}
+.card.out p{margin:0;font-size:2.2vh;color:#4a3f2a;max-width:40ch}
+.card.out .q{width:22vh;line-height:0}.card.out .q svg{width:100%;height:auto}
+.card.out small{color:#6a5d43!important;font-size:1.6vh}
+.card.out button{margin-top:1vh}
+/* screens over the stage: scanlines on these only (never over the video) */
+#idle,#break{position:absolute;inset:0;z-index:6}
+#idle::after,#break::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px),radial-gradient(130% 120% at 50% 50%,transparent 60%,rgba(0,0,0,.5) 100%)}
+/* idle: insert tape */
+#idle{display:grid;place-items:center;background:var(--noise),radial-gradient(90% 80% at 50% 40%,#231c2a,#07060a)}
+#idle .in{display:grid;grid-template-columns:auto minmax(0,auto);gap:6vw;align-items:center;padding:6vh 6vw;max-width:100%}
+#qrBig{width:min(40vh,32vw);padding:3vh}
+#qrBig::after{content:"SCAN ME";position:absolute;left:50%;bottom:-6.5vh;transform:translateX(-50%) rotate(2deg);font:400 3vh "Permanent Marker";color:var(--cream);white-space:nowrap}
+#idleTitle{font-size:7vh}
+#idleSub{font-size:2.8vh;margin-top:1.4vh;opacity:.9}
+#idle .vfd{margin-top:3.4vh;padding:1.6vh 2vw}
+#idle .vfd .ch{font-size:2.6vh}
+#codeBig{font-size:12vh}
+#idle .joinUrl{display:block;margin-top:1.4vh;font:2.4vh VT323;color:var(--mute);letter-spacing:.04em}
+#players{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(26vw,300px),1fr));gap:1vh 1vw;margin-top:3vh;list-style:none;padding:0}
+#players .spine{height:5vh}
+#players .spine .lbl{font-size:2.4vh}
+#players .spine .meta{font-size:1.9vh}
+#board{margin-top:2.6vh;display:grid;gap:.6vh}
+#board .osd{font-size:2.5vh}
+/* break: the VCR blue screen */
+#break{background:var(--blue)}
+#break .bx{position:absolute;inset:9vh 8vw;display:grid;align-content:center;gap:2.6vh}
+#break .osd{color:#fff;text-shadow:.3vh .3vh 0 rgba(0,0,60,.6)}
+#break .row{display:flex;justify-content:space-between;align-items:baseline;gap:3vw}
+#brkPrev,#brkTag,#brkWhat,#brkReady,#brkHelp,#brkNextLbl{font-size:3vh}
+#brkFrom{font-size:12vh;line-height:.9;overflow-wrap:anywhere}
+#brkCount{font-size:24vh;line-height:.75}
+#brkReady.ok{color:#b7ffcb}
+#brkBar{height:1.8vh;background:rgba(255,255,255,.22);position:relative}
+#brkBar i{position:absolute;inset:0 auto 0 0;background:#fff;width:0}
+/* the deck: controls that appear when you press a key or move the mouse */
+#deck{position:absolute;z-index:10;left:50%;bottom:3vh;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:14px 16px 18px;border-radius:18px;max-width:calc(100vw - 24px);
+  background:var(--noise),linear-gradient(180deg,#2e2934,#19161d);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 2px 0 var(--edge),0 24px 50px -10px rgba(0,0,0,.9);
+  transition:opacity .25s,transform .25s}
+#deck .vfd{padding:8px 14px;gap:2px 10px;grid-template-columns:auto;min-width:150px}
+#deck .vfd .code{font-size:34px}
+#status{font:16px/1.1 VT323;letter-spacing:.06em;text-transform:uppercase;color:var(--vfd);opacity:.85;white-space:nowrap}
+#deck .tbar{height:4px;border-radius:2px;background:var(--vfd-dim);overflow:hidden}
+#tbar{display:block;height:100%;width:0;background:var(--vfd);box-shadow:0 0 6px var(--vfd)}
+.deck-keys{display:flex;gap:10px}
+#host.deck-off #deck,#host.deck-off #settings{opacity:0;transform:translate(-50%,30px);pointer-events:none}
+#host.deck-off #settings{transform:translateY(30px)}
+#host.deck-off{cursor:none}
+#settings{position:absolute;z-index:11;right:max(16px,3vw);bottom:calc(3vh + 118px);width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 3vh - 150px);overflow:auto;display:grid;gap:22px;transition:opacity .25s,transform .25s}
+#settings > label:not(.rocker),#settings > div{display:block}
+#settings .t-label{margin-bottom:2px}
+#settings .slide button{font-size:11px}
+#keys{margin:0;font:17px/1.3 VT323;letter-spacing:.04em;color:var(--mute);text-transform:uppercase}
+body.tv #deck{bottom:4vh}
+@media (max-width:760px){#deck{flex-wrap:wrap;justify-content:center;bottom:10px}#deck .vfd{flex:1 1 100%}.deck-keys .key{min-width:70px}#settings{bottom:200px}}
+
+/* =====================================================================
+   PHONE: the remote control
+   ===================================================================== */
+#phone{min-height:100%;padding:14px 10px 40px;display:grid;justify-items:center;align-content:start}
+.remote{width:min(460px,100%);display:grid;gap:18px;padding:18px 16px 30px;border-radius:38px 38px 58px 58px;
+  background:var(--noise),linear-gradient(180deg,#2d2833,#16131a);box-shadow:inset 0 2px 0 rgba(255,255,255,.1),inset 0 -6px 12px rgba(0,0,0,.5),0 30px 60px -20px #000}
+.remote header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 6px 0}
+.remote .ir{width:38px;height:9px;border-radius:6px;background:radial-gradient(circle at 50% 40%,#5a1020,#1a0408);box-shadow:inset 0 1px 2px rgba(255,255,255,.2)}
+.remote .brand{font:400 13px Bungee;letter-spacing:.08em;color:#8c8495}
+#pRoom{font:20px/1 VT323;letter-spacing:.08em;color:var(--vfd);background:#061012;padding:6px 10px;border-radius:6px;box-shadow:inset 0 0 0 1px #000;text-shadow:0 0 6px var(--vfd)}
+#pMain{display:grid;gap:18px}
+#pNow b{display:block;font-weight:400;font-size:26px;line-height:1.05;margin:2px 0}
+#pPos{display:block;font-size:18px;opacity:.85}
+.pads{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.pads button{aspect-ratio:1;border:0;border-radius:50%;font-size:clamp(22px,7vw,30px);line-height:1;padding:0;
+  background:radial-gradient(circle at 40% 30%,#4d4655,#29242e 70%);box-shadow:0 5px 0 #0c0a0f,0 8px 12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.15);transition:transform .06s,box-shadow .06s;-webkit-tap-highlight-color:transparent}
+.pads button:active{transform:translateY(4px);box-shadow:0 1px 0 #0c0a0f,0 3px 6px rgba(0,0,0,.6)}
+.pads button:focus-visible{outline:3px solid var(--vfd);outline-offset:3px}
+.sec-label{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 10px}
+.bay h2{font:400 18px/1.1 Bungee;margin:0 0 12px}
+.bay p{margin:0 0 12px}
+#install{display:grid;gap:12px}
+#install b{font-size:16px}
+#shareCard ol{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:s}
+#shareCard li{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:4px;background:var(--cream);color:var(--ink);font-size:15px}
+#shareCard li:nth-child(odd){transform:rotate(-.6deg)}#shareCard li:nth-child(even){transform:rotate(.5deg)}
+#shareCard li::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--cream);display:grid;place-items:center;font:20px/1 VT323}
+#shareCard small{display:block;margin-top:12px;color:var(--mute);font-size:13px}
+#addForm{display:flex;gap:10px}
+#addForm .key{min-width:84px}
+#addbox .key.wide{margin-top:14px}
+#shareHint{display:block;margin-top:12px;color:var(--mute);font-size:13px}
+#addbox.quiet h2{font-size:15px}
+.mytapes{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.mytape{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px 9px 12px;border-radius:4px;background:var(--cream);color:var(--ink);box-shadow:0 3px 0 var(--rule)}
+.mytape:nth-child(odd){transform:rotate(-.5deg)}
+.mytape a{color:var(--ink);text-decoration:none;font:400 17px/1.15 "Permanent Marker";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mytape a small{display:block;font:700 10px/1.4 Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#6a5d43}
+.mytape .end{display:flex;gap:6px;align-items:center;flex:none}
+.tag{font:700 10px Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:#8a7a58;border-radius:3px;padding:4px 6px;white-space:nowrap}
+.tag.playing{background:var(--ink)}.tag.played{background:#3d7a52}.tag.sending{background:var(--s1)}
+.mytape .key.small{color:var(--ink);background:#e6d8b8;box-shadow:0 3px 0 #a8966c}
+#pPlayers{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#pPlayers .spine{height:42px}
+#pPlayers .spine .lbl{font-size:17px}
+.remote-foot{text-align:center;font-size:13px;color:var(--mute);margin:0}
+.remote-foot a{color:var(--vfd)}
+#pStatus{margin:0;text-align:center;font:18px/1.2 VT323;letter-spacing:.05em;text-transform:uppercase;color:var(--s1)}
+#nameForm{display:grid;gap:22px}
+/* "sent" overlay: a tape going into the machine */
+#sendOverlay{position:fixed;inset:0;z-index:40;display:grid;place-items:center;text-align:center;padding:32px;background:var(--noise),radial-gradient(90% 70% at 50% 40%,#2a2030,var(--tape))}
+#sendOverlay .tapewrap{position:relative;width:min(300px,76vw);margin:0 auto}
+#sendOverlay .cassette{--w:min(300px,76vw)}
+#sendOverlay.wait .hub{animation:spin 1.2s linear infinite}#sendOverlay.wait .reel:last-child .hub{animation-duration:1.8s}
+#sendOverlay .label b{text-align:center}
+#sendTick{position:absolute;right:-14px;top:-18px;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:400 34px/1 Bungee;
+  background:var(--cream);color:var(--tape);box-shadow:0 5px 0 var(--rule),0 12px 24px rgba(0,0,0,.5);transform:rotate(-10deg);z-index:2}
+#sendOverlay.done #sendTick{background:var(--led);color:#0b2a14;box-shadow:0 5px 0 #2b8a48,0 12px 24px rgba(0,0,0,.5)}
+#sendOverlay.err #sendTick{background:var(--s2);color:#fff;box-shadow:0 5px 0 #8a1430,0 12px 24px rgba(0,0,0,.5)}
+#sendBig{font:400 clamp(28px,8vw,40px)/1.05 Bungee;margin:30px 0 10px}
+#sendSmall{color:var(--mute);max-width:32ch;margin:0 auto}
+#sendOk{margin-top:22px}
+/* toasts: on-screen text on the TV, a taped-on sticker on phones */
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) rotate(-1.5deg);z-index:50;max-width:90vw;padding:12px 18px;border-radius:4px;
+  background:var(--cream);color:var(--ink);font:400 19px/1.2 "Permanent Marker";box-shadow:0 4px 0 var(--rule),0 14px 24px -8px #000}
+#toast::before{content:"";position:absolute;left:50%;top:-10px;width:64px;height:18px;transform:translateX(-50%) rotate(3deg);background:rgba(255,250,235,.45)}
+body[data-screen=host] #toast{left:3vw;bottom:auto;top:4vh;transform:none;border-radius:0;padding:1.2vh 1.6vw;max-width:50vw;
+  background:rgba(10,8,14,.86);color:var(--osd);font:3vh/1.15 VT323;letter-spacing:.04em;text-transform:uppercase;border-left:.7vh solid var(--s5);box-shadow:none;
+  text-shadow:2px 0 rgba(255,40,90,.5),-2px 0 rgba(40,220,255,.5)}
+body[data-screen=host] #toast::before{display:none}
+
+/* =====================================================================
+   LITE: weak devices. Same look; no texture, glows, blur shadows or scanlines.
+   ===================================================================== */
+.lite{--noise:none}
+.lite #idle::after,.lite #break::after{background:radial-gradient(130% 120% at 50% 50%,transparent 60%,rgba(0,0,0,.45) 100%)}
+.lite .osd,.lite body[data-screen=host] #toast{text-shadow:2px 2px 0 rgba(0,0,0,.55)}
+.lite #break .osd{text-shadow:2px 2px 0 rgba(0,0,60,.6)}
+.lite .vfd .code,.lite .vfd-input input,.lite #pRoom,.lite #tbar,.lite #stageBar{text-shadow:none;box-shadow:none}
+.lite .logo{filter:none}
+.lite .key,.lite .pads button,.lite .shell,.lite .cassette,.lite .sleeve,.lite .remote,.lite #deck,.lite .qr-sticker,.lite .card.out,.lite #toast{box-shadow:0 5px 0 rgba(0,0,0,.6)}
+.lite .key:active,.lite .key.on,.lite .pads button:active{box-shadow:0 1px 0 rgba(0,0,0,.6)}
+.lite .key.hot{box-shadow:0 5px 0 #8a1430}.lite .key.cream{box-shadow:0 5px 0 #9e8c66}
+.lite .sleeve .band{box-shadow:none}
+.lite #frame{box-shadow:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
-<style>
-#home{min-height:100%;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 80% 0%,#5a1636 0%,var(--bg) 60%)}
-#home .wrap{width:min(1100px,100%);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:48px;align-items:center}
-#home h1{font-size:clamp(40px,7vw,88px);font-weight:800}
-#home h1 span{color:var(--acc)}
-#home p.lead{font-size:clamp(17px,2vw,22px);max-width:34ch;margin:20px 0 28px;color:var(--mute)}
-.cards{display:grid;gap:16px}
-.card{background:var(--panel);border-radius:22px;padding:22px}
-.card h2{font-size:20px;margin-bottom:6px}
-.card p{margin:0 0 14px;color:var(--mute)}
-.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1 1 140px;width:auto}
-.art{position:relative;height:340px}
-.art div{position:absolute;width:150px;aspect-ratio:9/16;border-radius:20px;display:grid;place-items:end start;padding:12px;font-weight:700;font-size:14px;box-shadow:0 20px 40px #0008}
-@media (max-width:760px){#home .wrap{grid-template-columns:minmax(0,1fr);gap:24px}.art{display:none}}
-</style>
+<!-- ======================= HOME ======================= -->
 <section id="home">
-  <div class="wrap">
-    <div>
-      <h1>Have you<br>seen <span>this?</span></h1>
-      <p class="lead">Everyone sends the reels they saved. The big screen plays them in shuffled rounds, one from each person, so nobody hogs the remote.</p>
-      <div class="art" aria-hidden="true">
-        <div style="left:0;top:40px;background:linear-gradient(160deg,#ff4f6d,#7a1f52);transform:rotate(-8deg)">from Maria</div>
-        <div style="left:120px;top:0;background:linear-gradient(160deg,#ffd166,#e0673a);color:#2a1222;transform:rotate(3deg)">from Ivo</div>
-        <div style="left:250px;top:50px;background:linear-gradient(160deg,#7be3b0,#1f6f7a);color:#0d2a24;transform:rotate(10deg)">from Dani</div>
+  <div class="home-wrap">
+    <div class="sleeve">
+      <div class="band" aria-hidden="true"></div>
+      <div class="spec"><b>T-120</b><b>E-180</b><span>Party grade · Hi-Fi stereo · Fair turns</span></div>
+      <div>
+        <h1 class="logo">Have You<small>Seen This?</small></h1>
+        <p class="tagline">Everyone sends the reels they saved. The big screen plays them in shuffled rounds, one from each person, so nobody hogs the remote.</p>
+      </div>
+      <div class="hq" aria-hidden="true">HQ<span>HIGH<br>QUALITY</span></div>
+      <div class="tapes" aria-hidden="true">
+        <div class="cassette" style="right:20px;top:0;transform:rotate(8deg)"><div class="label"><b>Dani</b><small>TikTok</small></div><div class="window"><div class="reel"><i class="wind" style="--r:30%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:46%"></i><i class="hub"></i></div></div></div>
+        <div class="cassette" style="right:70px;top:70px;transform:rotate(-6deg)"><div class="label"><b>Ivo</b><small>YouTube Shorts</small></div><div class="window"><div class="reel"><i class="wind" style="--r:44%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:28%"></i><i class="hub"></i></div></div></div>
+        <div class="cassette playing" style="right:0;top:140px;transform:rotate(3deg)"><div class="label"><b>Maria</b><small>Instagram</small></div><div class="window"><div class="reel"><i class="wind" style="--r:46%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:30%"></i><i class="hub"></i></div></div></div>
       </div>
     </div>
-    <div class="cards">
-      <div class="card" id="hostCard">
-        <h2>Host on this screen</h2>
-        <p>Open this on the laptop or TV everyone is watching. A QR code appears for friends to join.</p>
-        <div class="row">
-          <button class="primary" id="btnHost">Start a room</button>
-          <button id="btnResume" class="hidden"></button>
+    <div class="home-cards">
+      <div class="shell screws" id="hostCard">
+        <span class="t-label">Side A · Host</span>
+        <h2>Play it on this screen</h2>
+        <p>Open this on the TV or laptop everyone is watching. A QR code appears for friends to join.</p>
+        <div class="keys-row">
+          <button class="key big hot" id="btnHost"><span class="glyph">▶</span>Start a room</button>
+          <button class="key big cream hidden" id="btnResume"></button>
         </div>
       </div>
-      <div class="card">
+      <div class="shell screws">
+        <span class="t-label">Side B · Join</span>
         <h2>Join from your phone</h2>
-        <p>Scan the QR on the TV, or type the 4-letter code.</p>
-        <form id="joinForm" class="row">
-          <input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Code, e.g. KPRZ" aria-label="Room code">
-          <button class="primary" type="submit">Join</button>
+        <p>Scan the QR code on the TV, or type the 4-letter code.</p>
+        <form id="joinForm" class="join-form">
+          <label class="vfd-input"><span>CH</span><input id="joinCode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="____" aria-label="Room code"></label>
+          <button class="key big hot" type="submit"><span class="glyph">⏏</span>Join</button>
         </form>
-        <button id="btnScan" class="primary hidden" type="button" style="margin-top:12px;width:100%">Scan the TV's QR code</button>
+        <button id="btnScan" class="key big cream wide hidden" type="button"><span class="glyph">⌖</span>Scan the TV's QR code</button>
       </div>
     </div>
   </div>
 </section>
 
-<style>
-#host{height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 360px;background:var(--bg)}
-#stage{position:relative;background:#0a0408;display:grid;place-items:center;overflow:hidden}
-#frame{height:100%;aspect-ratio:9/16;max-width:100%;position:relative;background:#000}
-#frame iframe,#frame>div{position:absolute;inset:0;width:100%;height:100%;border:0}
-#frame.wide{aspect-ratio:auto;width:100%}
-#fromTag{position:absolute;left:24px;top:24px;background:var(--acc);color:#fff;font:800 clamp(18px,2.2vw,30px) Unbounded,sans-serif;padding:10px 18px;border-radius:16px;z-index:5;box-shadow:0 10px 30px #0008}
-#hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;z-index:5;font-weight:500;text-align:center;max-width:80%}
-#stageBar{position:absolute;left:0;bottom:0;height:6px;background:var(--acc2);z-index:6;width:0}
-#idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:40px;background:radial-gradient(90% 70% at 50% 30%,#4a1430,#0a0408 75%);z-index:4}
-#idle h2{font-size:clamp(28px,4vw,56px);font-weight:800;margin-bottom:12px}
-#idle .q{width:min(32vh,320px);margin:20px auto 12px}
-#idle .q:has(~#board:not(:empty)),#idle:has(#board:not(:empty)) .q{width:min(26vh,280px)}
-#idle .big{font:800 clamp(28px,4vw,48px) Unbounded,sans-serif;letter-spacing:.08em;color:var(--acc2)}
-#board{margin-top:18px;display:grid;gap:6px;justify-items:center}
-.card.out{display:grid;gap:14px;justify-items:center;text-align:center;max-width:520px;padding:32px}
-.card.out .q{width:200px}
-.floaty{position:absolute;bottom:40px;font-size:56px;z-index:7;pointer-events:none;animation:rise 2.6s ease-out forwards;text-align:center}
-.floaty small{display:block;font:700 14px Inter,sans-serif;background:#000a;border-radius:8px;padding:2px 8px}
-@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-40px) scale(1.1)}100%{transform:translateY(-60vh) scale(1);opacity:0}}
-#side{background:var(--panel);display:flex;flex-direction:column;gap:18px;padding:22px;overflow:auto}
-#side .brand{font-size:22px;font-weight:800}#side .brand span{color:var(--acc)}
-.join{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}
-.join .code{font:800 34px Unbounded,sans-serif;letter-spacing:.06em;color:var(--acc2)}
-.join small{display:block;color:var(--mute);font-size:13px;overflow-wrap:anywhere}
-#side h3{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:700}
-.now{background:#12060f;border-radius:16px;padding:14px}
-.now b{font-size:20px}
-.tbar{height:6px;background:var(--line);border-radius:6px;margin-top:10px;overflow:hidden}.tbar i{display:block;height:100%;width:0;background:var(--acc2)}
-ol.list,ul.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.list li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#12060f;border-radius:12px;padding:8px 12px;font-size:15px}
-.list li .mute{font-size:13px}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:8px;vertical-align:middle}.dot.on{background:var(--ok)}
-#side details{background:#12060f;border-radius:14px;padding:10px 14px}
-#side summary{cursor:pointer;font-weight:700;min-height:28px}
-#side label{display:grid;gap:6px;margin-top:12px;font-size:14px}
-#side label.chk{display:flex;align-items:flex-start;gap:10px}#side label.chk input{width:22px;min-height:22px;margin-top:2px}
-.keys{font-size:13px;color:var(--mute)}
-.ctrls{display:flex;gap:8px;flex-wrap:wrap}.ctrls button{flex:1;padding:10px 12px;font-size:14px;background:#12060f}
-#status{font-size:13px}
-body.tv #host{grid-template-columns:minmax(0,1fr) 300px}
-body.tv #side{gap:12px;padding:16px;scrollbar-width:none}
-body.tv .join{grid-template-columns:96px minmax(0,1fr);gap:10px}
-body.tv .join .code{font-size:28px}
-body.tv :focus-visible,body.tv button:focus,body.tv select:focus,body.tv summary:focus{outline:4px solid var(--acc2);outline-offset:2px}
-@media (max-width:700px){#host{grid-template-columns:minmax(0,1fr);grid-template-rows:60vh auto;height:auto;min-height:100vh}#frame{height:60vh}}
-</style>
+<!-- ======================= HOST (the TV) ======================= -->
 <section id="host" class="hidden">
   <div id="stage">
     <div id="frame"></div>
-    <div id="fromTag" class="hidden"></div>
+
+    <div class="osd-col" aria-live="polite">
+      <div class="osd" id="osdState">▶ PLAY</div>
+      <div class="osd-from">
+        <div class="osd" id="roundLbl"></div>
+        <div class="osd" id="nowFrom"></div>
+        <div class="osd" id="nowWhat"></div>
+      </div>
+      <div class="osd" id="osdTime">SP 0:00:00</div>
+    </div>
+
+    <aside class="rail">
+      <div class="join-mini">
+        <div class="qr-sticker" id="qrSmall"></div>
+        <div><div class="osd">Scan to join</div><div class="vfd"><span class="code" id="codeSmall"></span></div><small class="joinUrl"></small></div>
+      </div>
+      <h3 class="osd" id="upLbl">Up next</h3>
+      <ol id="upNext"></ol>
+    </aside>
+
     <div id="hint" class="hidden"></div>
     <div id="stageBar"></div>
-    <div id="idle">
-      <div>
-        <h2>Send your reels</h2>
-        <p class="mute">Scan with your phone camera, then send reels with the Share button in Instagram, TikTok or YouTube.</p>
-        <div class="q" id="qrBig"></div>
-        <div class="big" id="codeBig"></div>
-        <div id="board"></div>
+
+    <div id="break" class="hidden">
+      <div class="bx">
+        <div class="row"><span class="osd" id="brkPrev"></span><span class="osd blink" id="brkTag"><i class="pz"></i> Break</span></div>
+        <div class="osd" id="brkNextLbl">Next tape ▸</div>
+        <div class="row"><span class="osd" id="brkFrom"></span><span class="osd" id="brkCount"></span></div>
+        <div id="brkBar"><i></i></div>
+        <div class="row"><span class="osd"><span id="brkWhat"></span> <span id="brkReady"></span></span><span class="osd" id="brkHelp"></span></div>
       </div>
     </div>
-  </div>
-  <aside id="side">
-    <div class="brand">HaveYouSeen<span>This</span></div>
-    <div class="join">
-      <div class="q" id="qrSmall"></div>
-      <div><div class="code" id="codeSmall"></div><small id="joinUrl"></small><div id="status" class="mute">Connecting…</div></div>
+
+    <div id="idle">
+      <div class="in">
+        <div class="qr-sticker" id="qrBig"></div>
+        <div>
+          <div class="osd" id="idleTitle">Insert tape <span class="blink">▸</span></div>
+          <div class="osd" id="idleSub">Scan with your phone camera, then share a reel</div>
+          <div class="vfd"><span class="ch">CH</span><span class="code" id="codeBig"></span></div>
+          <span class="joinUrl"></span>
+          <ul id="players"></ul>
+          <div id="board"></div>
+        </div>
+      </div>
     </div>
-    <div class="now">
-      <h3 id="roundLbl">Now showing</h3>
-      <b id="nowFrom">Nothing yet</b>
-      <div class="mute" id="nowWhat"></div>
-      <div class="tbar"><i id="tbar"></i></div>
+
+    <div id="deck">
+      <div class="vfd"><span class="code" id="codeDeck"></span><span id="status">Connecting…</span><span class="tbar"><i id="tbar"></i></span></div>
+      <div class="deck-keys">
+        <button class="key" id="btnNext"><span class="glyph">▶▶</span>Next</button>
+        <button class="key" id="btnPause"><span class="glyph"><i class="pz"></i></span><span class="lbl">Pause</span></button>
+        <button class="key" id="btnFull"><span class="glyph">⛶</span>Full screen</button>
+        <button class="key" id="btnSettings" aria-expanded="false" aria-controls="settings"><span class="glyph">⚙</span>Settings</button>
+      </div>
     </div>
-    <div class="ctrls">
-      <button id="btnNext">Next ▸</button>
-      <button id="btnPause">Pause timer</button>
-      <button id="btnFull">Fullscreen</button>
-    </div>
-    <div><h3 id="upLbl">Up next this round</h3><ol class="list" id="upNext"></ol></div>
-    <div><h3>Everyone</h3><ul class="list" id="players"></ul></div>
-    <details>
-      <summary>Settings</summary>
-      <label>Instagram reels play for
-        <select id="igSecs"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
+
+    <div id="settings" class="shell screws hidden" role="dialog" aria-label="Settings">
+      <div>
+        <span class="t-label">Break between reels · seconds</span>
+        <div class="slide" id="gapSlide" role="group" aria-label="Break between reels"><span class="thumb"></span>
+          <button type="button" data-v="0">Off</button><button type="button" data-v="5">5</button><button type="button" data-v="10">10</button><button type="button" data-v="15">15</button><button type="button" data-v="20">20</button><button type="button" data-v="30">30</button><button type="button" data-v="45">45</button><button type="button" data-v="60">60</button><button type="button" data-v="-1">Hold</button>
+        </div>
+        <select id="gapSecs" class="vh" tabindex="-1" aria-hidden="true"><option value="0">No break</option><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">1 minute</option><option value="-1">Until I press Next</option></select>
+        <span class="mute" style="font-size:13px;display:block;margin-top:8px">Time to talk about the reel you just watched. The next one downloads meanwhile. Hold waits until you press Next.</span>
+      </div>
+      <label class="rocker"><input type="checkbox" id="anySkip" checked><span class="r"></span><span class="txt">Anyone can skip from their phone</span></label>
+      <label id="igSecsRow"><span class="t-label">Instagram reels play for</span>
+        <select id="igSecs" class="inset" style="margin-top:8px"><option value="30">30 seconds</option><option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option></select>
       </label>
-      <label class="chk" id="igWinRow"><input type="checkbox" id="igWin"><span>Play Instagram in a separate window, using the Instagram account signed in on this browser (experimental)</span></label>
-      <label class="chk"><input type="checkbox" id="anySkip" checked><span>Anyone can skip from their phone</span></label>
-      <button id="btnSite" class="hidden" style="margin-top:14px;width:100%">Change site address</button>
-      <button id="btnEnd" style="margin-top:10px;width:100%">End room</button>
-    </details>
-    <p class="keys" id="keys">Keys: → or N next · Space pause timer · F fullscreen</p>
-  </aside>
+      <label class="rocker" id="igWinRow"><input type="checkbox" id="igWin"><span class="r"></span><span class="txt">Play Instagram in a separate window, using the Instagram account signed in on this browser (experimental)</span></label>
+      <label id="hostKeyRow" class="sticker-field hidden"><span class="t-label">Host key · plays reels full screen</span>
+        <input id="hostKey" class="sticker mono" type="password" autocomplete="off" spellcheck="false" placeholder="HYST_HOST_KEY from the server"></label>
+      <div style="display:grid;gap:14px">
+        <button id="btnSite" class="key wide hidden" type="button"><span class="glyph">⌂</span>Change site address</button>
+        <button id="btnEnd" class="key cream wide" type="button"><span class="glyph">⏏</span>End room</button>
+      </div>
+      <p id="keys">Keys: → or N next · Space pause / hold break · F full screen · Esc closes this</p>
+    </div>
+  </div>
 </section>
 
-<style>
-#phone{max-width:560px;margin:0 auto;padding:18px 16px 40px;display:grid;gap:16px}
-#phone header{display:flex;justify-content:space-between;align-items:center;gap:10px}
-#phone header .brand{font-size:18px;font-weight:800}#phone header .brand span{color:var(--acc)}
-.pill{background:var(--panel);border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;white-space:nowrap}
-.addbox{background:var(--acc);border-radius:22px;padding:18px;display:grid;gap:10px;color:#fff}
-.addbox h2{font-size:22px}
-.addbox input{background:#fff;color:#1b0b16;border-color:#fff}
-.addbox .row button{flex:1}
-.addbox button{background:#1b0b16;color:#fff}
-.addbox button.light{background:#ffffff33}
-.addbox.quiet{background:var(--panel);color:var(--ink)}.addbox.quiet h2{font-size:17px}.addbox.quiet button{background:#12060f}.addbox.quiet button.light{background:#12060f}
-.reacts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.reacts button{font-size:28px;padding:8px;background:var(--panel)}
-#pNow{background:var(--panel);border-radius:18px;padding:14px 16px}
-#pNow b{font-size:18px}
-#pMine li a{color:var(--ink);overflow-wrap:anywhere;text-decoration:none;font-size:14px}
-#pMine li>span:last-child{flex:none}
-#pMine li button{padding:4px 10px;min-height:32px;font-size:13px}
-.tag{font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;background:var(--line);white-space:nowrap}
-.tag.playing{background:var(--acc2);color:#2a1222}.tag.played{background:transparent;color:var(--mute)}.tag.sending{background:transparent;color:var(--acc2)}
-#nameForm{background:var(--panel);border-radius:22px;padding:20px;display:grid;gap:12px}
-#install{background:var(--panel);border-radius:18px;padding:14px 16px;display:grid;gap:10px}
-#shareCard{background:var(--acc);color:#fff;border-radius:22px;padding:18px 18px 16px}
-#shareCard h2{font-size:22px;margin-bottom:10px}
-#shareCard ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;counter-reset:s}
-#shareCard li{display:flex;gap:10px;align-items:center;font-weight:500}
-#shareCard li::before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:#1b0b16;display:grid;place-items:center;font-weight:700;font-size:14px}
-#shareCard small{display:block;margin-top:12px;opacity:.9}
-#sendOverlay{position:fixed;inset:0;z-index:40;background:var(--bg);display:grid;place-items:center;text-align:center;padding:32px}
-#sendOverlay .big{font:800 34px/1.1 Unbounded,Inter,sans-serif;margin:14px 0 10px}
-#sendOverlay .tick{width:84px;height:84px;border-radius:50%;background:var(--acc);display:grid;place-items:center;margin:0 auto;font-size:44px;color:#fff}
-#sendOverlay.wait .tick{background:var(--panel);animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(.88)}}
-</style>
+<!-- ======================= PHONE (the remote) ======================= -->
 <section id="phone" class="hidden">
-  <header>
-    <div class="brand">HaveYouSeen<span>This</span></div>
-    <div class="pill" id="pRoom"></div>
-  </header>
-  <form id="nameForm" class="hidden">
-    <h2>What should the TV call you?</h2>
-    <input id="nameIn" maxlength="20" autocomplete="nickname" placeholder="Your name" aria-label="Your name">
-    <button class="primary" type="submit">Let's go</button>
-  </form>
-  <div id="pMain" class="hidden">
-    <div id="install" class="hidden" style="margin-bottom:16px">
-      <b>Get the app and send reels with Instagram's Share button</b>
-      <span class="mute">No copying links. One tap from any reel.</span>
-      <a class="btn primary" id="apkLink" href="#">Download the Android app</a>
-      <span class="mute" style="font-size:13px">Android will ask you to allow installs from Chrome. That's normal for apps outside the Play Store.</span>
-      <button id="btnInstall" class="hidden" type="button">Or install it from Chrome instead</button>
+  <div class="remote">
+    <header><span class="ir" aria-hidden="true"></span><span class="brand">HaveYouSeenThis</span><span id="pRoom"></span></header>
+
+    <form id="nameForm" class="bay hidden">
+      <label class="sticker-field"><span class="t-label">What should the TV call you? Write it on the label</span>
+        <input id="nameIn" class="sticker" maxlength="20" autocomplete="nickname" placeholder="Your name…" aria-label="Your name"></label>
+      <button class="key big hot wide" type="submit"><span class="glyph">▶</span>Let's go</button>
+    </form>
+
+    <div id="pMain" class="hidden">
+      <div class="lcd" id="pNow" aria-live="polite"><small id="pNowLbl">On the TV</small><b id="pNowFrom">Waiting…</b><span id="pPos"></span></div>
+
+      <div class="pads" id="reacts">
+        <button type="button" data-e="😂" aria-label="Laugh">😂</button>
+        <button type="button" data-e="🔥" aria-label="Fire">🔥</button>
+        <button type="button" data-e="😮" aria-label="Wow">😮</button>
+        <button type="button" data-e="💀" aria-label="Dead">💀</button>
+        <button type="button" data-e="❤️" aria-label="Love">❤️</button>
+      </div>
+      <button type="button" id="pSkip" class="key wide"><span class="glyph">▶▶</span>Skip this one</button>
+
+      <div id="install" class="bay hidden">
+        <b>Get the app and send reels with Instagram's Share button</b>
+        <span class="mute">No copying links. One tap from any reel.</span>
+        <a class="key big hot wide" id="apkLink" href="#"><span class="glyph">⬇</span>Download the Android app</a>
+        <span class="mute" style="font-size:13px">Android will ask you to allow installs from Chrome. That's normal for apps outside the Play Store.</span>
+        <button id="btnInstall" class="key wide hidden" type="button">Or install it from Chrome instead</button>
+      </div>
+
+      <div id="shareCard" class="bay hidden">
+        <h2>Send a reel</h2>
+        <ol>
+          <li><span>Open the reel in Instagram</span></li>
+          <li><span>Tap ➤, then <b>Share</b> at the bottom</span></li>
+          <li><span>Pick <b>HaveYouSeenThis</b>. Done!</span></li>
+        </ol>
+        <small>Works the same from TikTok, YouTube, Facebook and Pinterest. Tip: long-press HaveYouSeenThis in that menu and pin it, so it's always first.</small>
+      </div>
+
+      <div class="bay" id="addbox">
+        <h2>Paste a link</h2>
+        <form id="addForm">
+          <input id="linkIn" class="inset" inputmode="url" autocomplete="off" placeholder="Paste a reel link" aria-label="Reel link">
+          <button type="submit" class="key hot"><span class="glyph">●</span>Add</button>
+        </form>
+        <button type="button" class="key wide" id="btnPaste"><span class="glyph">⎘</span>Paste from clipboard</button>
+        <small id="shareHint">No time to install? Copy the link in Instagram and paste it here.</small>
+      </div>
+
+      <div>
+        <div class="sec-label"><span class="t-label">Your tapes</span></div>
+        <ul class="mytapes" id="pMine"></ul>
+        <p class="mute" id="pMineEmpty" style="margin:0 4px">Nothing yet. Send your first reel!</p>
+      </div>
+      <div>
+        <div class="sec-label"><span class="t-label">In the room</span></div>
+        <ul id="pPlayers"></ul>
+      </div>
+      <p class="remote-foot">Not you? <a href="#" id="rename">Change name</a> · <a href="./" id="leave">Leave room</a><span id="appSetWrap" class="hidden"> · <a href="#" id="appSettings">App settings</a></span></p>
     </div>
-    <div id="shareCard" class="hidden">
-      <h2>Send a reel</h2>
-      <ol>
-        <li><span>Open the reel in Instagram</span></li>
-        <li><span>Tap ➤, then <b>Share</b> at the bottom</span></li>
-        <li><span>Pick <b>HaveYouSeenThis</b>. Done!</span></li>
-      </ol>
-      <small>Works the same from TikTok and YouTube. Tip: long-press HaveYouSeenThis in that menu and pin it, so it's always first.</small>
-    </div>
-    <div class="addbox" id="addbox">
-      <h2>Paste a link</h2>
-      <form id="addForm" class="row">
-        <input id="linkIn" inputmode="url" autocomplete="off" placeholder="Paste a link" aria-label="Reel link">
-        <button type="submit">Add</button>
-      </form>
-      <div class="row"><button type="button" class="light" id="btnPaste">Paste from clipboard</button></div>
-      <small id="shareHint">No time to install? Copy the link in Instagram and paste it here.</small>
-    </div>
-    <div id="pNow" style="margin-top:16px"><span class="mute" id="pNowLbl">On the TV</span><br><b id="pNowFrom">Waiting…</b><div class="mute" id="pPos"></div></div>
-    <div class="reacts" style="margin-top:12px" id="reacts">
-      <button type="button" data-e="😂" aria-label="Laugh">😂</button>
-      <button type="button" data-e="🔥" aria-label="Fire">🔥</button>
-      <button type="button" data-e="😮" aria-label="Wow">😮</button>
-      <button type="button" data-e="💀" aria-label="Dead">💀</button>
-      <button type="button" data-e="❤️" aria-label="Love">❤️</button>
-    </div>
-    <div class="row" style="margin-top:12px"><button type="button" id="pSkip" style="flex:1">Skip this one ▸</button></div>
-    <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">Your reels</h3><ul class="list" id="pMine"></ul><p class="mute" id="pMineEmpty" style="margin:0">Nothing yet. Send your first reel!</p></div>
-    <div style="margin-top:16px"><h3 class="mute" style="font-size:14px;margin:0 0 8px">In the room</h3><ul class="list" id="pPlayers"></ul></div>
-    <p class="mute" style="font-size:13px;margin-top:16px">Not you? <a href="#" id="rename" style="color:var(--acc2)">Change name</a> · <a href="./" id="leave" style="color:var(--acc2)">Leave room</a><span id="appSetWrap" class="hidden"> · <a href="#" id="appSettings" style="color:var(--acc2)">App settings</a></span></p>
+    <p id="pStatus"></p>
   </div>
-  <p id="pStatus" class="mute" style="margin:0;font-size:14px"></p>
 </section>
 
 <div id="sendOverlay" class="hidden" role="status">
-  <div><div class="tick" id="sendTick">✓</div><div class="big" id="sendBig"></div><div class="mute" id="sendSmall"></div>
-  <button id="sendOk" class="hidden" style="margin-top:18px">OK</button></div>
+  <div>
+    <div class="tapewrap">
+    <div class="cassette" id="sendTape">
+      <div class="label"><b>To the TV</b><small>HaveYouSeenThis</small></div>
+      <div class="window"><div class="reel"><i class="wind" style="--r:44%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:30%"></i><i class="hub"></i></div></div>
+      <div class="holes"><i></i><i></i><i></i></div>
+    </div>
+    <div id="sendTick">✓</div>
+    </div>
+    <div id="sendBig"></div><div id="sendSmall"></div>
+    <button id="sendOk" class="key cream hidden" type="button">OK</button>
+  </div>
 </div>
 <div id="toast" class="hidden" role="status"></div>
 
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
+<script src="relay.js"></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

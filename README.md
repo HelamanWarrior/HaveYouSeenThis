@@ -20,7 +20,7 @@ HaveYouSeenThis puts the reels on the TV and takes turns for you.
 
 - **Fair by design.** Ten saved reels don't buy you extra turns: everyone with a reel waiting gets one per round.
 - **Share-button sending.** A quick "Sent!" confirms it, then you're back in Instagram.
-- **Instagram Reels, TikTok and YouTube Shorts.** Videos play as soon as they come up, and the next one starts on its own.
+- **Instagram Reels, TikTok, YouTube Shorts, Facebook and Pinterest.** Videos play as soon as they come up, and the next one starts on its own.
 - **Reactions.** 😂 🔥 😮 💀 ❤️ from the phones float up on the TV, and the most-reacted reels make the night's leaderboard.
 - **Skip from any phone.** Or keep that to the host, with one switch.
 - **Duplicates caught.** "Already sent by Maria."
