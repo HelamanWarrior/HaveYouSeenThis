@@ -97,7 +97,7 @@ a{color:var(--vfd)}
 .slide button[aria-pressed=true]{color:var(--tape)}
 .slide button:focus-visible{outline:3px solid var(--vfd);outline-offset:1px}
 .slide .thumb{position:absolute;top:5px;bottom:5px;left:calc(5px + (100% - 10px) / var(--n) * var(--i));width:calc((100% - 10px) / var(--n));border-radius:8px;
-  background:repeating-linear-gradient(90deg,transparent 0 5px,rgba(0,0,0,.12) 5px 6px),linear-gradient(180deg,#fff8ea,#cdbd99);
+  background:linear-gradient(180deg,#fff8ea,#cdbd99);
   box-shadow:0 3px 0 #8e7d58,0 6px 12px rgba(0,0,0,.6),inset 0 1px 0 #fff;transition:left .22s cubic-bezier(.3,1.4,.5,1)}
 .rocker{display:flex;align-items:center;gap:14px;cursor:pointer;user-select:none;position:relative}
 .rocker input{position:absolute;opacity:0;width:1px;height:1px}
@@ -115,7 +115,7 @@ a{color:var(--vfd)}
   box-shadow:0 3px 0 var(--rule),0 10px 20px -8px rgba(0,0,0,.6);transform:rotate(-1deg)}
 .sticker::placeholder{color:#b3a37f}
 .sticker:focus{outline:3px solid var(--vfd);outline-offset:4px}
-.sticker.mono{font:400 22px/1.2 VT323,monospace;letter-spacing:.06em;padding-bottom:10px}
+.sticker.mono{font:400 22px/1.2 VT323,monospace;letter-spacing:.06em;padding-bottom:10px;transform:none}
 .inset{width:100%;min-height:52px;border:0;border-radius:10px;padding:12px 14px;font-size:16px;color:var(--text);background:#0f0d12;box-shadow:inset 0 3px 8px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.06)}
 .inset:focus{outline:3px solid var(--vfd);outline-offset:2px}
 select.inset{appearance:none;background:#0f0d12 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0h12L6 8z' fill='%23a99fb4'/%3E%3C/svg%3E") no-repeat right 14px center}
@@ -157,7 +157,7 @@ select.inset{appearance:none;background:#0f0d12 url("data:image/svg+xml,%3Csvg x
   font:400 20px/1 "Permanent Marker";color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spine .meta{font:18px/1 VT323;color:var(--mute);letter-spacing:.06em;text-align:right;text-transform:uppercase;white-space:nowrap}
 .spine .meta b{color:var(--vfd);font-weight:400}
-.spine.now{box-shadow:0 3px 0 #0a080c,0 0 0 2px var(--led),0 0 20px rgba(93,255,138,.25)}
+.spine.now{box-shadow:0 3px 0 #0a080c,0 0 0 2px var(--led)}
 .spine.now .meta b{color:var(--led)}
 .spine.off .lbl{opacity:.55}
 .qr-sticker{position:relative;aspect-ratio:1;padding:10px;border-radius:6px;background:var(--cream);transform:rotate(-3deg);box-shadow:0 6px 0 var(--rule),0 18px 30px rgba(0,0,0,.6);line-height:0}
@@ -167,29 +167,48 @@ select.inset{appearance:none;background:#0f0d12 url("data:image/svg+xml,%3Csvg x
 /* =====================================================================
    HOME: the sleeve
    ===================================================================== */
-#home{min-height:100%;padding:clamp(14px,4vw,48px);display:grid;place-items:center}
-.home-wrap{width:min(1180px,100%);display:grid;gap:22px}
-.sleeve{position:relative;overflow:hidden;border-radius:22px;min-height:clamp(380px,54vh,520px);padding:clamp(24px,4vw,44px);display:grid;align-content:space-between;gap:24px;
+#home{min-height:100%;padding:clamp(14px,3vw,36px);display:grid;place-items:center}
+.home-wrap{width:min(1180px,100%);display:grid;gap:18px}
+.sleeve{position:relative;overflow:hidden;border-radius:22px;padding:clamp(22px,3.4vw,40px);display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;
   background:var(--noise),linear-gradient(160deg,#1d1922,#0e0c11);box-shadow:0 30px 70px -30px #000,inset 0 0 0 1px rgba(255,255,255,.05)}
-.sleeve .band{position:absolute;right:-12%;top:-30%;width:62%;height:170%;background:var(--stripes);transform:rotate(24deg);box-shadow:-30px 0 60px rgba(0,0,0,.45)}
-.sleeve > *{position:relative}
-.sleeve .band{position:absolute}
-.spec{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font:700 12px/1 Archivo;font-stretch:125%;letter-spacing:.18em;text-transform:uppercase;color:var(--mute);padding-right:110px}
-.spec b{color:var(--text);border:1.5px solid currentColor;border-radius:4px;padding:5px 7px}
-.logo{font:400 clamp(44px,8.4vw,104px)/.86 Bungee,sans-serif;transform:skewX(-9deg);transform-origin:left;
+.sleeve::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--s1) 0 20%,var(--s2) 20% 40%,var(--s3) 40% 60%,var(--s4) 60% 80%,var(--s5) 80%);opacity:.85}
+.kicker{color:var(--s1);margin-bottom:12px}
+.logo{font:400 clamp(40px,6.4vw,82px)/.86 Bungee,sans-serif;margin:0;transform:skewX(-9deg);transform-origin:left;
   background:linear-gradient(180deg,#ffffff 0%,#dfe3ea 40%,#6e7584 50%,#cfd5df 58%,#ffffff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 3px 0 #0b090d) drop-shadow(0 10px 20px rgba(0,0,0,.6))}
 .logo small{display:block;font-size:.42em;letter-spacing:.04em}
-.tagline{font:500 clamp(17px,2vw,22px)/1.35 Archivo;font-stretch:92%;max-width:34ch;margin:18px 0 0}
-.hq{position:absolute;right:clamp(18px,3vw,40px);top:clamp(18px,3vw,40px);width:88px;height:88px;border-radius:50%;display:grid;place-items:center;text-align:center;
-  background:var(--cream);color:var(--tape);font:400 28px/0.9 Bungee;box-shadow:0 6px 0 var(--rule),0 16px 30px rgba(0,0,0,.5);transform:rotate(-12deg)}
-.hq span{display:block;font:800 9px/1.2 Archivo;font-stretch:125%;letter-spacing:.14em}
-.sleeve .tapes{position:absolute;right:6%;bottom:9%;width:300px;height:250px;pointer-events:none}
-.sleeve .tapes .cassette{position:absolute;--w:230px}
+.tagline{font:400 clamp(16px,1.6vw,19px)/1.45 Archivo;max-width:44ch;margin:16px 0 0;color:#d9d1e0}
+.tagline b{display:block;font:400 clamp(19px,2vw,24px)/1.15 Bungee;color:var(--text);margin-bottom:8px}
+.how{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:8px;max-width:46ch}
+.how li{display:flex;align-items:center;gap:12px;font-size:15px;color:#d9d1e0}
+.how b{flex:none;width:30px;height:30px;border-radius:6px;display:grid;place-items:center;font:400 22px/1 VT323;color:var(--vfd);
+  background:radial-gradient(120% 140% at 30% 0%,#0c2226,#040a0b 70%);box-shadow:inset 0 0 0 1.5px #000;text-shadow:0 0 6px var(--vfd)}
+.platforms{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0 0}
+.platforms span{font:700 10px/1 Archivo;font-stretch:115%;letter-spacing:.1em;text-transform:uppercase;color:var(--tape);background:var(--cream);padding:7px 9px;border-radius:4px;box-shadow:0 2px 0 var(--rule)}
+.sleeve-art{position:relative;padding:0 0 34px}
+.mini-tv{padding:12px;border-radius:22px;background:var(--noise),linear-gradient(180deg,#2c2732,#151218);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 30px 50px -20px #000}
+.mini-screen{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:radial-gradient(70% 90% at 50% 50%,#1b1620,#050406);container-type:inline-size}
+.mini-reel{position:absolute;left:50%;top:0;bottom:0;aspect-ratio:9/16;transform:translateX(-50%);
+  background:radial-gradient(70% 40% at 50% 30%,#ffc46b,transparent 70%),linear-gradient(180deg,#ff8a1f,#d02a8b 55%,#3a1f7a)}
+.mini-emoji{position:absolute;left:18%;bottom:14%;font-size:8cqw;animation:bob 3s ease-in-out infinite}
+.mini-emoji.e2{left:58%;bottom:30%;font-size:6cqw;animation-delay:-1.4s}
+@keyframes bob{50%{transform:translateY(-10%)}}
+.mini-osd{position:absolute;top:8%;bottom:8%;display:flex;flex-direction:column;gap:4%}
+.mini-osd .osd{font-size:3.4cqw;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.mini-osd .osd.big{font-size:5.2cqw;line-height:.95;margin:auto 0}
+.mini-osd.l{left:4%;width:27%}
+.mini-osd.r{right:4%;width:26%}
+.mini-osd.r i{display:block;font:400 3.4cqw/1.9 "Permanent Marker";font-style:normal;color:var(--ink);background:var(--cream);border-left:1.4cqw solid var(--c);padding:0 6%;border-radius:2px}
+.mini-sent{position:absolute;left:-4%;bottom:0;transform:rotate(-3deg);padding:10px 16px;border-radius:4px;background:var(--cream);color:var(--ink);font:400 18px/1.1 "Permanent Marker";box-shadow:0 4px 0 var(--rule),0 14px 24px -8px #000}
 .home-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px}
 .home-cards h2{font:400 clamp(20px,2.4vw,26px)/1.1 Bungee;margin:8px 0 8px}
-.home-cards p{margin:0 0 20px;color:var(--mute);max-width:46ch}
-.keys-row{display:flex;gap:16px;flex-wrap:wrap}
+.home-cards p{margin:0 0 18px;color:var(--mute);max-width:46ch}
+.keys-row{display:flex;gap:14px}
+.keys-row .key.big{flex:1 1 auto;padding:0 20px}
+.codechip{display:inline-grid;justify-items:center;gap:1px;padding:5px 9px 4px;border-radius:6px;background:radial-gradient(120% 140% at 30% 0%,#0c2226,#040a0b 70%);box-shadow:inset 0 0 0 1.5px #000,0 1px 0 rgba(255,255,255,.5)}
+.codechip small{font:700 8px/1 Archivo;font-stretch:125%;letter-spacing:.18em;color:var(--vfd);opacity:.7}
+.codechip b{font:400 27px/.85 VT323,monospace;letter-spacing:.16em;margin-right:-.16em;color:var(--vfd);text-shadow:0 0 6px var(--vfd)}
+.lite .codechip b{text-shadow:none}
 .join-form{display:flex;gap:16px;flex-wrap:wrap;align-items:stretch}
 .vfd-input{display:flex;align-items:flex-end;gap:10px;padding:8px 18px 10px;border-radius:12px;cursor:text;
   background:radial-gradient(120% 140% at 30% 0%,#0c2226,#040a0b 70%);box-shadow:inset 0 0 0 2px #000,inset 0 2px 14px rgba(0,0,0,.9),0 1px 0 rgba(255,255,255,.08)}
@@ -200,8 +219,8 @@ select.inset{appearance:none;background:#0f0d12 url("data:image/svg+xml,%3Csvg x
 .vfd-input input:focus{outline:none}
 .vfd-input:focus-within{outline:3px solid var(--vfd);outline-offset:3px}
 #btnScan{margin-top:18px}
-@media (max-width:900px){.sleeve .tapes{display:none}}
-@media (max-width:640px){.sleeve{min-height:0}.sleeve .band{right:-40%;width:70%;opacity:.8}.hq{width:62px;height:62px;font-size:19px}.hq span{font-size:7px}.spec{padding-right:64px}.keys-row .key.big,.join-form .key.big{flex:1 1 100%}.vfd-input{flex:1 1 100%;justify-content:center}}
+@media (max-width:900px){.sleeve{grid-template-columns:minmax(0,1fr)}.sleeve-art{max-width:520px}}
+@media (max-width:640px){#joinCard{order:-1}.sleeve-art{display:none}.how li{font-size:14px}.keys-row{flex-direction:column}.keys-row .key.big,.join-form .key.big{flex:1 1 100%}.vfd-input{flex:1 1 100%;justify-content:center}}
 
 /* =====================================================================
    HOST: the TV (immersive)
@@ -219,25 +238,30 @@ body[data-screen=host]{overflow:hidden}
   background:radial-gradient(circle,#1b1720 0 16%,transparent 17%),repeating-conic-gradient(#ece6f0 0 14deg,#6d6775 14deg 60deg);box-shadow:0 0 0 .5vh #cfc8d6,0 0 0 2.2vh #3a2a22}
 /* left: who sent it */
 .osd-col{position:absolute;z-index:3;left:0;top:0;bottom:0;width:var(--side);padding:6vh 3vw 6vh;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
-#osdState{font-size:4vh}
+#osdState{font-size:3.2vh}
 .osd-from{display:grid;gap:1.2vh}
-#roundLbl{font-size:2.6vh;opacity:.85}
-#nowFrom{font-size:7.4vh;line-height:.9;overflow-wrap:anywhere}
-#nowWhat{font-size:2.8vh;opacity:.9}
-#osdTime{font-size:3.4vh}
+#roundLbl{font-size:2.3vh;opacity:.75}
+#nowFrom{font-size:5.6vh;line-height:.92;overflow-wrap:anywhere}
+#nowWhat{font-size:2.4vh;opacity:.75}
+#osdTime{font-size:2.6vh;opacity:.7}
 /* right: the shelf + join */
 .rail{position:absolute;z-index:3;right:0;top:0;bottom:0;width:var(--side);padding:6vh 2.6vw 6vh;display:flex;flex-direction:column;gap:1.6vh}
-.rail h3{font-size:2.6vh;font-weight:400}
+.rail h3{font-size:2.2vh;font-weight:400;opacity:.75}
+/* the sides are quieter than the reel: plain shadow instead of the colour-fringe glow */
+.osd-col .osd,.rail .osd{color:#e6e1ec;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.osd-col,.rail{transition:opacity 1.2s ease}
+/* while watching (controls hidden) the sides fade back; each new reel shows them fully for a moment */
+#host.calm .osd-col,#host.calm .rail{opacity:.45}
 #upNext{display:grid;gap:1.1vh;list-style:none;margin:0;padding:0}
-#upNext .spine{height:5.6vh;gap:1vw}
-#upNext .spine .lbl{font-size:2.6vh}
-#upNext .spine .meta{font-size:2.1vh}
+#upNext .spine{height:4.8vh;gap:1vw}
+#upNext .spine .lbl{font-size:2.3vh}
+#upNext .spine .meta{font-size:1.9vh}
 #upNext .more{font:2.2vh VT323;color:var(--mute);letter-spacing:.06em;text-transform:uppercase}
 .join-mini{display:flex;align-items:center;gap:1.6vw;margin-bottom:2.4vh}
-.join-mini .qr-sticker{width:15vh;flex:none;padding:1.2vh}
+.join-mini .qr-sticker{width:12vh;flex:none;padding:1vh}
 .join-mini .osd{font-size:2.2vh}
 .join-mini .vfd{padding:1vh 1.2vw;margin:.8vh 0}
-.join-mini .vfd .code{font-size:6vh}
+.join-mini .vfd .code{font-size:4.6vh}
 .join-mini small{display:block;font:1.9vh/1.2 VT323;color:var(--mute);letter-spacing:.04em;overflow-wrap:anywhere}
 /* landscape video, or a narrow window: no side columns */
 #stage:has(#frame.wide) .rail{display:none}
@@ -394,7 +418,6 @@ body[data-screen=host] #toast::before{display:none}
 .lite .key,.lite .pads button,.lite .shell,.lite .cassette,.lite .sleeve,.lite .remote,.lite #deck,.lite .qr-sticker,.lite .card.out,.lite #toast{box-shadow:0 5px 0 rgba(0,0,0,.6)}
 .lite .key:active,.lite .key.on,.lite .pads button:active{box-shadow:0 1px 0 rgba(0,0,0,.6)}
 .lite .key.hot{box-shadow:0 5px 0 #8a1430}.lite .key.cream{box-shadow:0 5px 0 #9e8c66}
-.lite .sleeve .band{box-shadow:none}
 .lite #frame{box-shadow:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -405,17 +428,26 @@ body[data-screen=host] #toast::before{display:none}
 <section id="home">
   <div class="home-wrap">
     <div class="sleeve">
-      <div class="band" aria-hidden="true"></div>
-      <div class="spec"><b>T-120</b><b>E-180</b><span>Party grade · Hi-Fi stereo · Fair turns</span></div>
-      <div>
+      <div class="sleeve-text">
+        <span class="t-label kicker">A watch party for the reels you've saved</span>
         <h1 class="logo">Have You<small>Seen This?</small></h1>
-        <p class="tagline">Everyone sends the reels they saved. The big screen plays them in shuffled rounds, one from each person, so nobody hogs the remote.</p>
+        <p class="tagline"><b>Share reels to the big screen.</b> Everyone sends the reels they saved on their phone, and the TV plays them one after another, taking turns so nobody hogs it.</p>
+        <ol class="how">
+          <li><b>1</b><span>Start a room on the TV or laptop</span></li>
+          <li><b>2</b><span>Friends scan the QR code with their phone</span></li>
+          <li><b>3</b><span>Everyone shares reels. The TV plays them in turns</span></li>
+        </ol>
+        <p class="platforms"><span>Instagram</span><span>TikTok</span><span>YouTube Shorts</span><span>Facebook</span><span>Pinterest</span></p>
       </div>
-      <div class="hq" aria-hidden="true">HQ<span>HIGH<br>QUALITY</span></div>
-      <div class="tapes" aria-hidden="true">
-        <div class="cassette" style="right:20px;top:0;transform:rotate(8deg)"><div class="label"><b>Dani</b><small>TikTok</small></div><div class="window"><div class="reel"><i class="wind" style="--r:30%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:46%"></i><i class="hub"></i></div></div></div>
-        <div class="cassette" style="right:70px;top:70px;transform:rotate(-6deg)"><div class="label"><b>Ivo</b><small>YouTube Shorts</small></div><div class="window"><div class="reel"><i class="wind" style="--r:44%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:28%"></i><i class="hub"></i></div></div></div>
-        <div class="cassette playing" style="right:0;top:140px;transform:rotate(3deg)"><div class="label"><b>Maria</b><small>Instagram</small></div><div class="window"><div class="reel"><i class="wind" style="--r:46%"></i><i class="hub"></i></div><div class="reel"><i class="wind" style="--r:30%"></i><i class="hub"></i></div></div></div>
+      <div class="sleeve-art" aria-hidden="true">
+        <div class="mini-tv">
+          <div class="mini-screen">
+            <div class="mini-reel"><span class="mini-emoji">😂</span><span class="mini-emoji e2">🔥</span></div>
+            <div class="mini-osd l"><span class="osd">▶ Play</span><span class="osd big">From<br>Maria</span><span class="osd">Instagram</span></div>
+            <div class="mini-osd r"><span class="osd">Up next</span><i style="--c:var(--s5)">Tom</i><i style="--c:var(--s3)">Jo</i><i style="--c:var(--s4)">Dev</i></div>
+          </div>
+        </div>
+        <div class="mini-sent">Sent! It's on the TV ✓</div>
       </div>
     </div>
     <div class="home-cards">
@@ -428,7 +460,7 @@ body[data-screen=host] #toast::before{display:none}
           <button class="key big cream hidden" id="btnResume"></button>
         </div>
       </div>
-      <div class="shell screws">
+      <div class="shell screws" id="joinCard">
         <span class="t-label">Side B · Join</span>
         <h2>Join from your phone</h2>
         <p>Scan the QR code on the TV, or type the 4-letter code.</p>

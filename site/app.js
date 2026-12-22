@@ -268,11 +268,11 @@ function renderHost() {
   if (!order.length) { for (const pid of S.order) if (pendingItem(pid)) order.push(pid); if (order.length) label = 'Next round · shuffled'; }
   $('#upLbl').textContent = label;
   const thisRound = label === 'Up next';
-  order.slice(0, 6).forEach((pid, i) => {
+  order.slice(0, 4).forEach((pid, i) => {
     const pos = !thisRound ? '' : i === 0 ? 'Next · ' : '#' + (i + 1) + ' · ';
     up.append(spine(pid, pos + waiting(pid) + ' waiting', conns.has(pid) ? '' : 'off'));
   });
-  if (order.length > 6) up.append(h('li', { class: 'more' }, '+' + (order.length - 6) + ' more'));
+  if (order.length > 4) up.append(h('li', { class: 'more' }, '+' + (order.length - 4) + ' more'));
   if (!nowIt && !order.length) up.append(h('li', { class: 'more' }, 'Nobody has reels waiting'));
 
   // idle: everyone in the room
@@ -333,6 +333,7 @@ function playItem(pid, it) {
   broadcast();
   startClock();
   pauseLbl('Pause');
+  showSides();
   play(it);
 }
 // "SP 0:00:12" on-screen timecode: the video's own time, or time since the reel started
@@ -462,13 +463,20 @@ function syncGap() {
 let deckT = null;
 const settingsOpen = () => !$('#settings').classList.contains('hidden');
 function pokeDeck() {
-  $('#host').classList.remove('deck-off');
+  $('#host').classList.remove('deck-off', 'calm');
   clearTimeout(deckT);
   deckT = setTimeout(() => {
     const a = document.activeElement;
     if (settingsOpen() || (a && a.closest && a.closest('#deck,#settings') && a !== document.body)) return pokeDeck();
     $('#host').classList.add('deck-off');
+    if (!sidesT) $('#host').classList.add('calm');
   }, 4000);
+}
+// A new reel: show who sent it at full brightness for a few seconds, then let the sides fade back
+let sidesT = null;
+function showSides() {
+  $('#host').classList.remove('calm'); clearTimeout(sidesT);
+  sidesT = setTimeout(() => { sidesT = null; if ($('#host').classList.contains('deck-off')) $('#host').classList.add('calm'); }, 6000);
 }
 function toggleSettings(open = !settingsOpen()) {
   $('#settings').classList.toggle('hidden', !open);
@@ -838,7 +846,11 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   // home
   const saved = store.get('host');
   if (saved && saved.code && Date.now() - saved.created < 12 * 3600e3) {
-    const b = $('#btnResume'); b.classList.remove('hidden'); b.replaceChildren(h('span', { class: 'glyph' }, '⏏'), 'Resume room ' + saved.code);
+    // Resume the last room: the code sits on its own little display so it reads as a code
+    const b = $('#btnResume'); b.classList.remove('hidden');
+    b.replaceChildren(h('span', { class: 'glyph' }, '⏏'), 'Resume', h('span', { class: 'codechip' }, h('small', null, 'ROOM'), h('b', null, saved.code)));
+    b.setAttribute('aria-label', 'Resume room ' + saved.code.split('').join(' '));
+    $('#btnHost').replaceChildren(h('span', { class: 'glyph' }, '▶'), 'New room');
     b.addEventListener('click', () => { goFullscreen(); startHost(saved); });
   }
   $('#btnHost').addEventListener('click', () => { goFullscreen(); startHost(null); });
