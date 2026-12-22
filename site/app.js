@@ -543,8 +543,11 @@ function pokeDeck() {
   $('#host').classList.remove('deck-off', 'calm');
   clearTimeout(deckT);
   deckT = setTimeout(() => {
+    // Stay up while settings are open, or while someone is navigating the deck with a remote/keyboard.
+    // (A button clicked with the mouse also keeps focus, but that must not pin the deck forever.)
     const a = document.activeElement;
-    if (settingsOpen() || (a && a.closest && a.closest('#deck,#settings') && a !== document.body)) return pokeDeck();
+    const navigating = a && a !== document.body && a.closest && a.closest('#deck,#settings') && a.matches(':focus-visible');
+    if (settingsOpen() || navigating) return pokeDeck();
     $('#host').classList.add('deck-off');
     if (!sidesT) $('#host').classList.add('calm');
   }, 4000);
@@ -989,6 +992,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   $('#btnPause').addEventListener('click', togglePause);
   $('#btnFull').addEventListener('click', fullscreen);
   $('#btnSettings').addEventListener('click', () => toggleSettings());
+  // mouse clicks on the deck keys don't leave focus behind (keyboard/remote presses keep it, e.detail is 0 for those)
+  $('#deck').addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail > 0) b.blur(); });
   for (const ev of ['mousemove', 'pointerdown', 'touchstart', 'wheel']) document.addEventListener(ev, () => { if (S && !$('#host').classList.contains('hidden')) pokeDeck(); }, { passive: true });
   $('#igSecs').addEventListener('change', e => { S.settings.igSecs = +e.target.value; saveHost(); });
   $('#igWin').addEventListener('change', e => { S.settings.igWin = e.target.checked; saveHost(); if (e.target.checked) toast('Sign in to Instagram in this browser first'); });
