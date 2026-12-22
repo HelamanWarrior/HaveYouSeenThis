@@ -4,9 +4,9 @@
 // (links, names, reactions, queue state); videos still stream from the platforms.
 //
 // Protocol (JSON text frames):
-//   client -> server: {op:'register', id?}  {op:'connect', to, cid}  {op:'data', cid, data}  {op:'close', cid}
+//   client -> server: {op:'register', id?}  {op:'connect', to, cid}  {op:'data', cid, data}  {op:'close', cid}  {op:'ping'}
 //   server -> client: {op:'open', id}  {op:'error', type, cid?}  {op:'connection', from, cid}
-//                     {op:'accept', cid}  {op:'data', cid, data}  {op:'close', cid}
+//                     {op:'accept', cid}  {op:'data', cid, data}  {op:'close', cid}  {op:'pong'}
 //
 // Abuse protection (per client IP, taken from X-Real-IP set by the nginx container in front):
 //   * only pages from this site may connect (Origin must match Host; extra origins via ALLOWED_ORIGINS)
@@ -82,6 +82,7 @@ function unlink(ws, cid, notify) {
 }
 
 function handle(ws, m) {
+  if (m.op === 'ping') return out(ws, { op: 'pong' }); // client heartbeat: lets phones notice a dead connection
   if (m.op === 'register') {
     if (ws.id) return;
     const id = str(m.id, 64) || crypto.randomUUID();

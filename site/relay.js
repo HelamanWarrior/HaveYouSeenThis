@@ -34,6 +34,11 @@ class RelayPeer extends Emitter {
     this._wantId = id || null; this._opts = opts || {};
     this.id = null; this.open = false; this.disconnected = false; this.destroyed = false;
     this._conns = new Map(); this._ws = null; this._timer = null; this._fails = 0;
+    // Heartbeat: phones in the background (or asleep) often lose the connection without ever hearing about it.
+    const hb = Object.assign({}, window.HYST_RELAY || {}, this._opts.relay || {});
+    this._hbEvery = hb.heartbeat || 10000;      // ping this often...
+    this._hbDead = hb.deadAfter || 25000;       // ...and give up on a connection that's been silent this long
+    this._lastRx = 0; this._hb = null; this._probe = null;
     this._connect();
   }
   _url() {
@@ -47,9 +52,41 @@ class RelayPeer extends Emitter {
     let ws;
     try { ws = new WebSocket(this._url()); } catch (e) { this._ws = null; return this._lost(); }
     this._ws = ws;
-    ws.onopen = () => ws.send(JSON.stringify({ op: 'register', id: this._wantId }));
-    ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch { return; } this._msg(m); };
+    ws.onopen = () => {
+      this._lastRx = Date.now();
+      ws.send(JSON.stringify({ op: 'register', id: this._wantId }));
+      clearInterval(this._hb);
+      this._hb = setInterval(() => {
+        if (this._ws !== ws) return clearInterval(this._hb);
+        if (Date.now() - this._lastRx > this._hbDead) return this._drop(ws); // silent too long: it's dead
+        this._send({ op: 'ping' });
+      }, this._hbEvery);
+    };
+    ws.onmessage = ev => { this._lastRx = Date.now(); let m; try { m = JSON.parse(ev.data); } catch { return; } this._msg(m); };
     ws.onclose = () => { if (this._ws === ws) { this._ws = null; this._lost(); } };
+  }
+  // Give up on a connection that looks open but isn't answering, and reconnect
+  _drop(ws) {
+    if (this._ws !== ws) return;
+    this._ws = null;
+    try { ws.close(); } catch {}
+    this._lost();
+  }
+  // Call when the page comes back (tab visible again, network back): reconnect now, or make sure the
+  // connection is really alive (a quick ping; no answer in a few seconds means it's dead)
+  check() {
+    if (this.destroyed) return;
+    const ws = this._ws;
+    if (!ws) { clearTimeout(this._timer); this._timer = null; this._fails = 0; return this._connect(); }
+    if (ws.readyState !== 1) return; // still connecting
+    const sent = Date.now();
+    this._send({ op: 'ping' });
+    clearTimeout(this._probe);
+    this._probe = setTimeout(() => {
+      if (this._ws !== ws || this._lastRx >= sent) return;            // answered: all good
+      this._drop(ws);                                                  // dead: reconnect right away, no backoff
+      if (!this._ws && !this.destroyed) { clearTimeout(this._timer); this._timer = null; this._connect(); }
+    }, this._opts.probeMs || 2000);
   }
   _msg(m) {
     const conn = m.cid ? this._conns.get(m.cid) : null;
@@ -66,6 +103,7 @@ class RelayPeer extends Emitter {
       case 'accept': if (conn) { conn.open = true; conn.emit('open'); } break;
       case 'data': if (conn) conn.emit('data', m.data); break;
       case 'close': if (conn) conn._closed(); break;
+      case 'pong': break;
       case 'error':
         if (m.type === 'peer-unavailable') {
           if (conn) { this._conns.delete(m.cid); conn.emit('error', mkErr(m.type)); }
@@ -76,6 +114,7 @@ class RelayPeer extends Emitter {
   }
   _lost() {
     this.open = false;
+    clearInterval(this._hb); clearTimeout(this._probe);
     for (const c of [...this._conns.values()]) c._closed();
     if (this.destroyed) return;
     this._fails++;
@@ -98,7 +137,7 @@ class RelayPeer extends Emitter {
   disconnect() { if (this._ws) { const ws = this._ws; this._ws = null; ws.close(); this._lost(); } }
   destroy() {
     if (this.destroyed) return;
-    this.destroyed = true; clearTimeout(this._timer);
+    this.destroyed = true; clearTimeout(this._timer); clearInterval(this._hb); clearTimeout(this._probe);
     for (const c of [...this._conns.values()]) c._closed();
     if (this._ws) { const ws = this._ws; this._ws = null; try { ws.close(); } catch {} }
     this.open = false; this.disconnected = true;

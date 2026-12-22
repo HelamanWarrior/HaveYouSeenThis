@@ -152,6 +152,7 @@ function startHost(resume) {
   try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch {}
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && S) try { navigator.wakeLock?.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch {}
+    if (document.visibilityState === 'visible' && peer && !peer.destroyed) { if (peer.check) peer.check(); else if (peer.disconnected) try { peer.reconnect(); } catch {} }
   });
   if (pickable()) advance('start');
 }
@@ -845,6 +846,17 @@ function connectPhone() {
     });
   } else if (cpeer.open) dial();
 }
+// Back from another app/tab (or the network came back): mobile browsers freeze background tabs and the
+// connection often dies without notice, so check it right away instead of waiting for a retry timer.
+function wakePhone() {
+  if (document.visibilityState !== 'visible' || !me.code || !cpeer || cpeer.destroyed) return;
+  retry = 0;
+  if (cpeer.check) cpeer.check();                                  // relay: reconnect now / verify it's alive
+  else if (cpeer.disconnected) { try { cpeer.reconnect(); } catch {} }
+  if (cpeer.open && (!conn || !conn.open)) dial();
+}
+for (const ev of ['visibilitychange', 'resume']) document.addEventListener(ev, wakePhone);
+for (const ev of ['pageshow', 'online', 'focus']) window.addEventListener(ev, wakePhone);
 function later() { clearTimeout(retryT); retry = Math.min(retry + 1, 6); retryT = setTimeout(connectPhone, 1500 * retry); }
 function dial() {
   if (!me.name) return;
