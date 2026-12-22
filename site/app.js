@@ -203,8 +203,9 @@ function onHostMsg(conn, d) {
       if (dup) return send(pid, { t: 'toast', msg: q === pid ? 'You already added that one' : 'Already sent by ' + S.players[q].name, dupId: id });
     }
     if (P.items.filter(i => i.status === 'queued').length >= 40) return send(pid, { t: 'toast', msg: 'Max 40 waiting. Let some play first!' });
-    P.items.push({ id, ...L, status: 'queued', reacts: 0, at: Date.now() });
-    prefetchMedia(L);
+    const item = { id, ...L, status: 'queued', reacts: 0, at: Date.now() };
+    P.items.push(item);
+    prefetchMedia(item);
     if (!S.now && !brk) advance('new'); else broadcast();
   } else if (d.t === 'remove') {
     const i = P.items.findIndex(x => x.id === d.id && x.status === 'queued');
@@ -239,7 +240,7 @@ function stateFor(pid) {
     reactions: S.settings.reactions !== false,
     players: S.order.map(q => ({ name: S.players[q].name, me: q === pid, online: conns.has(q),
       queued: S.players[q].items.filter(i => i.status === 'queued').length })),
-    mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status })) : []
+    mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null, by: i.by || null })) : []
   };
 }
 function broadcast() { for (const pid of conns.keys()) send(pid, stateFor(pid)); saveHost(); renderHost(); }
@@ -264,7 +265,8 @@ function renderHost() {
   if (nowIt) {
     $('#roundLbl').textContent = 'Round ' + S.roundNo;
     $('#nowFrom').textContent = 'From ' + S.players[S.now.pid].name;
-    $('#nowWhat').textContent = PNAME[nowIt.platform];
+    $('#nowTitle').textContent = nowIt.title || '';
+    $('#nowWhat').textContent = PNAME[nowIt.platform] + (nowIt.by ? ' · ' + nowIt.by : '');
   }
   // idle screen wording
   $('#idleTitle').replaceChildren(S.order.length ? 'Tape’s out ' : 'Insert tape ', h('span', { class: 'blink' }, '▸'));
@@ -291,7 +293,7 @@ function renderHost() {
   // idle: leaderboard
   const all = S.order.flatMap(pid => S.players[pid].items.filter(i => i.status === 'played' && i.reacts > 0).map(i => ({ name: S.players[pid].name, ...i })));
   all.sort((a, c) => c.reacts - a.reacts);
-  const top = all.slice(0, 3).map((it, i) => (i + 1) + '. ' + it.name + ' · ' + PNAME[it.platform] + ' · ' + it.reacts + ' ♥');
+  const top = all.slice(0, 3).map((it, i) => (i + 1) + '. ' + it.name + ' · ' + (it.title ? '“' + (it.title.length > 40 ? it.title.slice(0, 38) + '…' : it.title) + '”' : PNAME[it.platform]) + ' · ' + it.reacts + ' ♥');
   setList($('#board'), JSON.stringify(top), () => top.length ? [h('div', { class: 'osd', style: 'opacity:.7' }, 'Most reacted so far'), ...top.map(t => h('div', { class: 'osd' }, t))] : []);
 }
 
@@ -562,7 +564,49 @@ async function prepareMedia(url) {
   }
   return r.json();
 }
-function prefetchMedia(it) { if (canDirect(it)) prepareMedia(it.url).catch(() => {}); }
+/* ---------- Titles: what the reel is called and who posted it ---------- */
+// The media service reads them while downloading; TikTok (played as an embed) has them in its oEmbed info.
+function cleanTitle(t) {
+  t = String(t || '').replace(/https?:\/\/\S+/g, '').split('\n').find(l => l.trim()) || '';
+  t = t.replace(/(\s*[#@][\w.]+)+\s*$/, '').replace(/\s+/g, ' ').trim();
+  return t.length > 90 ? t.slice(0, 87).trimEnd() + '…' : t;
+}
+function applyMeta(it, meta) {
+  if (!meta) return;
+  const title = meta.title || null, by = meta.by || null;
+  if ((title && title !== it.title) || (by && by !== it.by)) {
+    if (title) it.title = title;
+    if (by) it.by = by;
+    broadcast(); // phones get the title, the TV shows it, the room is saved
+  }
+}
+const fetching = new Set();
+async function prefetchMedia(it) {
+  if (!it || fetching.has(it.id)) return;
+  if (it.platform === 'tiktok') return fetchTikTokMeta(it);
+  if (!canDirect(it)) return;
+  // Start the download, then keep asking until it's ready and the title has come in
+  fetching.add(it.id);
+  try {
+    for (let i = 0, ready = 0; i < 90 && ready < 5; i++) {
+      let r; try { r = await prepareMedia(it.url); } catch { break; }
+      applyMeta(it, r.meta);
+      if (r.status === 'error') break;
+      if (r.status === 'ready') { if (r.meta && r.meta.title !== undefined) break; ready++; }
+      await sleep(2000);
+    }
+  } finally { fetching.delete(it.id); }
+}
+async function fetchTikTokMeta(it) {
+  if (it.title) return;
+  fetching.add(it.id);
+  try {
+    const j = await (await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(it.url))).json();
+    const id = j.embed_product_id || (String(j.html || '').match(/data-video-id="(\d+)"/) || [])[1];
+    if (id && !it.vid) it.vid = String(id);
+    applyMeta(it, { title: cleanTitle(j.title), by: j.author_unique_id ? '@' + j.author_unique_id : j.author_name });
+  } catch {} finally { fetching.delete(it.id); }
+}
 
 async function playDirect(it, token) {
   const box = h('div', { class: 'loading' }, h('div', null, h('div', { class: 'spin' }), h('p', null, 'Getting the ' + PNAME[it.platform] + ' reel ready…')));
@@ -570,6 +614,7 @@ async function playDirect(it, token) {
   const t0 = Date.now(); let res;
   for (;;) {
     try { res = await prepareMedia(it.url); } catch { res = { status: 'error', error: 'Media service unreachable' }; }
+    applyMeta(it, res.meta);
     if (token !== playToken) return;
     if (res.status !== 'working') break;
     if (Date.now() - t0 > 60000) { res = { status: 'error', error: 'Download is taking too long' }; break; }
@@ -876,11 +921,11 @@ function renderPhone() {
   } else { $('#pNowLbl').textContent = 'On the TV'; $('#pNowFrom').textContent = st ? 'Nothing playing. Add a reel!' : 'Waiting…'; }
   $('#pPos').textContent = st && st.pos ? (st.pos === 'next round' ? 'Your next reel plays next round' : 'Your next reel: #' + st.pos + ' in this round') : '';
   const items = [...(st ? st.mine : []), ...outbox.map(o => ({ ...o, status: 'sending' }))];
-  setList($('#pMine'), JSON.stringify(items.map(i => [i.id, i.url, i.status])), () => { const ul = []; items.slice().reverse().forEach((it, i) => {
+  setList($('#pMine'), JSON.stringify(items.map(i => [i.id, i.url, i.status, i.title, i.by])), () => { const ul = []; items.slice().reverse().forEach((it, i) => {
     const label = { queued: 'waiting', playing: 'on TV', played: 'shown', sending: 'sending…' }[it.status];
     ul.push(h('li', { class: 'mytape' },
-      h('a', { href: it.url, target: '_blank', rel: 'noopener' }, 'Tape ' + (items.length - i) + ' · ' + PNAME[it.platform],
-        h('small', null, it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38))),
+      h('a', { href: it.url, target: '_blank', rel: 'noopener' }, h('span', { class: 't' }, it.title || 'Tape ' + (items.length - i) + ' · ' + PNAME[it.platform]),
+        h('small', null, it.title ? (it.by ? it.by + ' · ' : '') + PNAME[it.platform] : it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 38))),
       h('span', { class: 'end' }, h('span', { class: 'tag ' + it.status }, label),
         it.status === 'queued' ? h('button', { type: 'button', class: 'key small', onclick: () => psend({ t: 'remove', id: it.id }) }, 'Remove') : null,
         it.status === 'sending' ? h('button', { type: 'button', class: 'key small', onclick: () => { outbox = outbox.filter(o => o.id !== it.id); store.set('outbox', outbox); renderPhone(); } }, 'Cancel') : null)));

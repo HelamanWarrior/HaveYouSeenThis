@@ -9,6 +9,7 @@ answers one call:
       -> {"status": "working"}                       download started / in progress
       -> {"status": "ready", "src": "/media/files/<id>.mp4"}
       -> {"status": "error", "error": "..."}
+    plus "meta": {"title", "by", "duration"} as soon as yt-dlp has read the video's details
 
 Security:
   * Only the TV calls this API, so it requires the host key (HOST_KEY) in the X-Hyst-Key header.
@@ -130,6 +131,53 @@ def final_path(mid):
     return os.path.join(CACHE, mid + ".mp4")
 
 
+def meta_path(mid):
+    return os.path.join(CACHE, mid + ".json")
+
+
+# ---------- a readable title + who posted it, from yt-dlp's info ----------
+STATS = re.compile(r"\b(views?|reactions?|likes?|comments?|shares?|plays?)\b", re.I)
+GENERIC = re.compile(r"^(video|reel|post|photo|clip) by ", re.I)
+
+
+def clean_line(text):
+    t = re.sub(r"https?://\S+", "", text or "")
+    t = next((ln for ln in t.splitlines() if ln.strip()), "")      # first non-empty line
+    t = re.sub(r"(\s*[#@][\w.]+)+\s*$", "", t)                      # trailing hashtags / mentions
+    t = re.sub(r"\s+", " ", t).strip(" -|·•:")
+    return t
+
+
+def meta_from(info):
+    ex = (info.get("extractor_key") or info.get("extractor") or "").lower()
+    title = (info.get("title") or "").strip()
+    if " | " in title:   # Facebook: "9.9K views · 339 reactions | caption | page"
+        parts = [x.strip() for x in title.split(" | ") if x.strip() and not STATS.search(x)]
+        title = parts[0] if parts else ""
+    if (not title or GENERIC.match(title) or title.lower() in {"instagram", "facebook", "video", "reel", "pinterest"}
+            or title == info.get("id") or re.fullmatch(r"[\d\s]+", title)):
+        title = info.get("description") or ""                         # Instagram: the caption is the real text
+    title = clean_line(title)
+    if len(title) > 90:
+        title = title[:87].rstrip() + "…"
+    if "instagram" in ex:
+        by = info.get("channel") and "@" + info["channel"]
+    elif "pinterest" in ex:
+        by = None
+    else:
+        by = info.get("uploader") or info.get("channel")
+    dur = info.get("duration")
+    return {"title": title or None, "by": (by or "")[:40] or None, "duration": round(dur) if isinstance(dur, (int, float)) else None}
+
+
+def read_meta(mid):
+    try:
+        with open(meta_path(mid), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
 def friendly(err):
     msg = ANSI.sub("", str(err)).replace("ERROR: ", "").strip()
     low = msg.lower()
@@ -170,6 +218,7 @@ def download(mid, url):
             "retries": 2,
             "cachedir": False,
             "allowed_extractors": [f"^{re.escape(n)}$" for n in SAFE_EXTRACTORS],
+            "progress_hooks": [lambda d: remember_meta(mid, d.get("info_dict"))],
         }
         if os.path.isfile(COOKIES):
             # yt-dlp writes cookies back on exit; use a private copy so the mount can stay read-only
@@ -183,6 +232,11 @@ def download(mid, url):
             files = sorted(glob.glob(os.path.join(work, "v.*mp4")))
             if not files:
                 raise RuntimeError(f"No playable video (longer than {MAX_DURATION // 60} min, too big, or not a video)")
+            with lock:
+                meta = (jobs.get(mid) or {}).get("meta")
+            if meta:  # details first, so "ready" always comes with them
+                with open(meta_path(mid), "w", encoding="utf-8") as f:
+                    json.dump(meta, f, ensure_ascii=False)
             os.replace(files[0], final_path(mid))
             os.chmod(final_path(mid), 0o644)
             with lock:
@@ -196,16 +250,53 @@ def download(mid, url):
             shutil.rmtree(work, ignore_errors=True)
 
 
+def remember_meta(mid, info):
+    if not info:
+        return
+    with lock:
+        job = jobs.get(mid)
+        if job is not None and "meta" not in job:
+            try:
+                job["meta"] = meta_from(info)
+            except Exception:  # noqa: BLE001
+                job["meta"] = None
+
+
+backfilling = set()
+
+
+def backfill_meta(mid, url):
+    with lock:
+        if mid in backfilling:
+            return
+        backfilling.add(mid)
+
+    def run():
+        try:
+            opts = {"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True, "cachedir": False,
+                    "socket_timeout": 20, "allowed_extractors": [f"^{re.escape(n)}$" for n in SAFE_EXTRACTORS]}
+            with slots, yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(expand(url), download=False)
+            with open(meta_path(mid), "w", encoding="utf-8") as f:
+                json.dump(meta_from(info), f, ensure_ascii=False)
+        except Exception as e:  # noqa: BLE001
+            print(f"meta   {mid}: {ANSI.sub('', str(e))[:120]}", flush=True)
+    threading.Thread(target=run, daemon=True).start()
+
+
 def prepare(url):
     mid = media_id(url)
     path = final_path(mid)
     if os.path.exists(path):
         os.utime(path)  # keep recently used files in the cache
-        return {"status": "ready", "src": PUBLIC + mid + ".mp4"}
+        meta = read_meta(mid)
+        if meta is None:
+            backfill_meta(mid, url)  # downloaded before titles existed: look the details up once
+        return {"status": "ready", "src": PUBLIC + mid + ".mp4", "meta": meta}
     with lock:
         job = jobs.get(mid)
         if job and job["status"] == "working":
-            return {"status": "working"}
+            return {"status": "working", "meta": job.get("meta")}
         if job and job["status"] == "error" and time.time() - job["t"] < ERROR_RETRY_SECS:
             return {"status": "error", "error": job["error"]}
         if sum(1 for j in jobs.values() if j["status"] == "working") >= MAX_PENDING:
@@ -213,6 +304,13 @@ def prepare(url):
         jobs[mid] = {"status": "working", "t": time.time()}
     threading.Thread(target=download, args=(mid, url), daemon=True).start()
     return {"status": "working"}
+
+
+def drop_meta(video_file):
+    try:
+        os.remove(video_file[:-4] + ".json")
+    except OSError:
+        pass
 
 
 def cleanup_loop():
@@ -224,6 +322,7 @@ def cleanup_loop():
             for mtime, size, f in files:
                 if now - mtime > CACHE_HOURS * 3600:
                     os.remove(f)
+                    drop_meta(f)
                 else:
                     keep.append((mtime, size, f))
             total = sum(s for _, s, _ in keep)
@@ -231,6 +330,7 @@ def cleanup_loop():
                 if total <= CACHE_MAX_MB * 1024 * 1024:
                     break
                 os.remove(f)
+                drop_meta(f)
                 total -= size
             with lock:
                 for k in [k for k, j in jobs.items() if j["status"] == "error" and now - j["t"] > 3600]:

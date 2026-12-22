@@ -270,6 +270,8 @@ body[data-screen=host]{overflow:hidden}
 #roundLbl{font-size:2.3vh;opacity:.75}
 #nowFrom{font-size:5.6vh;line-height:.92;overflow-wrap:anywhere}
 #nowWhat{font-size:2.4vh;opacity:.75}
+#nowTitle{font:500 2.5vh/1.3 Archivo;color:#e6e1ec;max-width:30vw;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+#nowTitle:empty{display:none}
 #osdTime{font-size:2.6vh;opacity:.7}
 /* right: the shelf + join */
 .rail{position:absolute;z-index:3;right:0;top:0;bottom:0;width:var(--side);padding:6vh 2.6vw 6vh;display:flex;flex-direction:column;gap:1.6vh}
@@ -442,8 +444,9 @@ body.tv #deck{bottom:4vh}
 .fold[open] summary{margin-bottom:12px}
 .mytape{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px 9px 12px;border-radius:4px;background:var(--cream);color:var(--ink);box-shadow:0 3px 0 var(--rule)}
 .mytape:nth-child(odd){transform:rotate(-.5deg)}
-.mytape a{color:var(--ink);text-decoration:none;font:400 17px/1.15 "Permanent Marker";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mytape a small{display:block;font:700 10px/1.4 Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#6a5d43}
+.mytape a{flex:1;color:var(--ink);text-decoration:none;font:400 17px/1.15 "Permanent Marker";overflow:hidden}
+.mytape a .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.mytape a small{display:block;margin-top:3px;font:700 10px/1.4 Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#6a5d43;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mytape .end{display:flex;gap:6px;align-items:center;flex:none}
 .tag{font:700 10px Archivo;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:#8a7a58;border-radius:3px;padding:4px 6px;white-space:nowrap}
 .tag.playing{background:var(--ink)}.tag.played{background:#3d7a52}.tag.sending{background:var(--s1)}
@@ -558,6 +561,7 @@ body[data-screen=host] #toast::before{display:none}
       <div class="osd-from">
         <div class="osd" id="roundLbl"></div>
         <div class="osd" id="nowFrom"></div>
+        <div id="nowTitle"></div>
         <div class="osd" id="nowWhat"></div>
       </div>
       <div class="osd" id="osdTime">SP 0:00:00</div>
@@ -650,14 +654,6 @@ body[data-screen=host] #toast::before{display:none}
     <div id="pMain" class="hidden">
       <div class="lcd" id="pNow" aria-live="polite"><small id="pNowLbl">On the TV</small><b id="pNowFrom">Waiting…</b><span id="pPos"></span></div>
 
-      <div class="pads" id="reacts">
-        <button type="button" data-e="😂" aria-label="Laugh">😂</button>
-        <button type="button" data-e="🔥" aria-label="Fire">🔥</button>
-        <button type="button" data-e="😮" aria-label="Wow">😮</button>
-        <button type="button" data-e="💀" aria-label="Dead">💀</button>
-        <button type="button" data-e="❤️" aria-label="Love">❤️</button>
-      </div>
-
       <div id="shareCard" class="bay hidden">
         <h2>Send a reel</h2>
         <ol>
@@ -679,6 +675,15 @@ body[data-screen=host] #toast::before{display:none}
       </div>
 
       <button type="button" id="pSkip" class="key wide"><span class="glyph">▶▶</span>Skip this one</button>
+
+      <div class="pads" id="reacts">
+        <button type="button" data-e="😂" aria-label="Laugh">😂</button>
+        <button type="button" data-e="🔥" aria-label="Fire">🔥</button>
+        <button type="button" data-e="😮" aria-label="Wow">😮</button>
+        <button type="button" data-e="💀" aria-label="Dead">💀</button>
+        <button type="button" data-e="❤️" aria-label="Love">❤️</button>
+      </div>
+
       <details id="tapesBox" class="fold">
         <summary><span class="t-label">Your tapes</span><span class="fold-sum" id="tapesSum"></span></summary>
         <ul class="mytapes" id="pMine"></ul>
