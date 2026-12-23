@@ -731,10 +731,14 @@ body[data-screen=host] #toast::before{display:none}
 </div>
 <div id="toast" class="hidden" role="status"></div>
 
-<script src="vendor/peerjs.min.js"></script>
-<script src="vendor/qrcode.js"></script>
 <script src="relay.js"></script>
 <script src="config.js"></script>
+<script>
+  // PeerJS (WebRTC) is only needed when no relay is configured (the Cloudflare version); self-hosted
+  // setups use the relay, so skip downloading and parsing it. Written in place so it loads before app.js.
+  if (!window.HYST_RELAY) document.write('<script src="vendor/peerjs.min.js"><\/script>');
+</script>
+<script src="vendor/qrcode.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
