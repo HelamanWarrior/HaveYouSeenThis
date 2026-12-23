@@ -313,6 +313,8 @@ body[data-screen=host]{overflow:hidden}
 .floaty{position:absolute;bottom:10vh;font-size:7vh;z-index:7;pointer-events:none;animation:rise 2.6s ease-out forwards;text-align:center;line-height:1}
 .floaty small{display:block;margin-top:.6vh;font:2.4vh VT323;letter-spacing:.06em;text-transform:uppercase;color:var(--osd);background:rgba(0,0,0,.6);padding:.2vh .6vw}
 @keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-4vh) scale(1.1)}100%{transform:translateY(-60vh) scale(1);opacity:0}}
+.floaty.leaving{animation:rise 2.6s ease-out forwards,floatout .2s ease forwards}
+@keyframes floatout{to{opacity:0}}
 /* link that can't play: a label sticker with a QR code */
 .card.out{display:grid;gap:2vh;justify-items:center;text-align:center;max-width:min(560px,90%);padding:4vh 3vw;border-radius:6px;background:var(--cream);color:var(--ink);transform:rotate(-1.5deg);box-shadow:0 6px 0 var(--rule),0 24px 40px rgba(0,0,0,.6)}
 .card.out h2{font:400 3.6vh/1 Bungee;color:var(--tape)}

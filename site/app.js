@@ -903,7 +903,17 @@ function outCard(it, token, why, secs) {
   startTimer(secs, token);
 }
 
+// Floating reactions: at most 12 on screen. When more come in, the oldest fades out quickly to make room
+// (every reaction still counts); in a huge burst, at most 4 fade at once and the rest go straight away.
+const MAX_FLOATIES = 12, MAX_LEAVING = 4;
 function floaty(e, name) {
+  const all = document.querySelectorAll('#stage .floaty');
+  const live = [], leaving = [];
+  for (const el of all) (el.classList.contains('leaving') ? leaving : live).push(el);
+  for (let i = 0; i <= live.length - MAX_FLOATIES; i++) {
+    const old = live[i]; old.classList.add('leaving'); leaving.push(old); setTimeout(() => old.remove(), 220);
+  }
+  while (leaving.length > MAX_LEAVING) leaving.shift().remove();
   const f = h('div', { class: 'floaty', style: `left:${10 + Math.random() * 75}%` }, e, h('small', null, name));
   $('#stage').append(f); setTimeout(() => f.remove(), 2700);
 }
