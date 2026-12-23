@@ -465,6 +465,18 @@ body.tv #deck{bottom:4vh}
 #sendOverlay .tapewrap{position:relative;width:min(300px,76vw);margin:0 auto}
 #sendOverlay .cassette{--w:min(300px,76vw)}
 #sendOverlay.wait .hub{animation:spin 1.2s linear infinite}#sendOverlay.wait .reel:last-child .hub{animation-duration:1.8s}
+/* the moment it's sent: the tape gets a little "inserted" bump and the ✓ stamp slams on; fades in and out */
+#sendOverlay:not(.hidden){animation:fadein .2s ease both}
+#sendOverlay.closing{opacity:0;transition:opacity .25s ease}
+#sendOverlay.done .tapewrap{animation:insert .5s cubic-bezier(.3,1.5,.5,1)}
+@keyframes insert{40%{transform:translateY(-14px)}100%{transform:none}}
+#sendOverlay.done #sendTick,#sendOverlay.err #sendTick{animation:stamp .42s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes stamp{0%{transform:scale(2.3) rotate(-28deg);opacity:0}100%{transform:scale(1) rotate(-10deg);opacity:1}}
+#sendOverlay.done #sendBig{animation:fadein .3s ease .1s both}
+#sendOverlay.done{cursor:pointer}
+/* a chunky drawn check instead of the thin ✓ glyph */
+#sendOverlay.done #sendTick{font-size:0}
+#sendOverlay.done #sendTick::before{content:"";width:18px;height:34px;margin-top:-8px;border:solid #0b2a14;border-width:0 9px 9px 0;border-radius:2px;transform:rotate(45deg)}
 #sendOverlay .label b{text-align:center}
 #sendTick{position:absolute;right:-14px;top:-18px;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:400 34px/1 Bungee;
   background:var(--cream);color:var(--tape);box-shadow:0 5px 0 var(--rule),0 12px 24px rgba(0,0,0,.5);transform:rotate(-10deg);z-index:2}

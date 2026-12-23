@@ -838,7 +838,8 @@ function fullscreen() {
    ===================================================================== */
 const me = { pid: store.get('pid') || uid(), name: store.get('name') || '', code: null };
 store.set('pid', me.pid);
-let sharedFlow = false;
+let sharedFlow = false;   // a reel came in through the Share button (the Android app returns to Instagram after)
+let pasteFlow = null;     // id of a reel just added by pasting: show the full-screen "Sent!" for it too
 let cpeer = null, conn = null, outbox = store.get('outbox', []), lastState = null, retry = 0, retryT = null;
 
 function startPhone(code, sharedText) {
@@ -906,7 +907,8 @@ function onPhoneMsg(d) {
     const before = outbox.length;
     outbox = outbox.filter(o => !known.has(o.id));
     if (outbox.length < before) {
-      if (!sharedFlow) toast('Added to the queue ✓');
+      if (pasteFlow && known.has(pasteFlow)) { lastSharedId = pasteFlow; pasteFlow = null; sendOverlay('done', d, null, 1400); }
+      else if (!sharedFlow) toast('Added to the queue ✓');
       if (sharedFlow && !outbox.length) {
         sharedFlow = false; sendOverlay('done', d);
         try { window.HystApp && window.HystApp.shareDone(); } catch {}
@@ -915,25 +917,32 @@ function onPhoneMsg(d) {
     store.set('outbox', outbox); renderPhone();
   } else if (d.t === 'toast') {
     if (d.dupId) { outbox = outbox.filter(o => o.id !== d.dupId); store.set('outbox', outbox); renderPhone(); }
-    if (sharedFlow) { sharedFlow = false; sendOverlay('fail', null, d.msg); } else toast(d.msg);
+    if (sharedFlow || pasteFlow) { sharedFlow = false; pasteFlow = null; sendOverlay('fail', null, d.msg); } else toast(d.msg);
   }
 }
 function psend(m) { if (conn && conn.open) { conn.send(m); return true; } toast('Not connected yet'); return false; }
 
-function queueAdd(text) {
+function queueAdd(text, show) {
   const L = parseLink(text);
   if (!L) { toast('No link found in that'); return false; }
   const o = { id: uid(), url: L.url, platform: L.platform };
   outbox.push(o); store.set('outbox', outbox);
+  if (show) { pasteFlow = o.id; sendOverlay('wait'); }
   if (conn && conn.open) conn.send({ t: 'add', id: o.id, url: o.url });
   renderPhone(); return true;
 }
 
 let overlayT = null, overlayWait = null, lastSharedId = null;
-function sendOverlay(kind, st, msg) {
+function hideOverlay() {
+  const o = $('#sendOverlay'); if (o.classList.contains('hidden')) return;
+  clearTimeout(overlayT); clearTimeout(overlayWait);
+  o.classList.add('closing');
+  overlayT = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('closing'); }, 260);
+}
+function sendOverlay(kind, st, msg, stayMs = 2200) {
   const o = $('#sendOverlay');
   clearTimeout(overlayT); clearTimeout(overlayWait);
-  o.classList.remove('hidden', 'wait', 'done', 'err'); $('#sendOk').classList.add('hidden');
+  o.classList.remove('hidden', 'wait', 'done', 'err', 'closing'); $('#sendOk').classList.add('hidden');
   o.classList.add(kind === 'wait' ? 'wait' : kind === 'done' ? 'done' : 'err');
   if (kind === 'wait') {
     $('#sendTick').textContent = '➤';
@@ -949,7 +958,7 @@ function sendOverlay(kind, st, msg) {
     $('#sendSmall').textContent = it && it.status === 'playing' ? 'It’s on the TV right now'
       : st && st.pos === 1 ? 'In the queue · you’re up next'
       : st && st.pos ? 'In the queue · you’re #' + st.pos + ' in line' : 'In the queue';
-    overlayT = setTimeout(() => o.classList.add('hidden'), 2200);
+    overlayT = setTimeout(hideOverlay, stayMs);
   } else {
     $('#sendTick').textContent = '!'; $('#sendBig').textContent = 'Not added'; $('#sendSmall').textContent = msg || '';
     $('#sendOk').classList.remove('hidden');
@@ -1087,12 +1096,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     if (conn && conn.open) conn.send({ t: 'hello', pid: me.pid, name: me.name }); else connectPhone();
   });
   $('#rename').addEventListener('click', e => { e.preventDefault(); $('#nameIn').value = me.name; $('#pMain').classList.add('hidden'); $('#nameForm').classList.remove('hidden'); });
-  $('#addForm').addEventListener('submit', e => { e.preventDefault(); if (queueAdd($('#linkIn').value)) $('#linkIn').value = ''; });
+  $('#addForm').addEventListener('submit', e => { e.preventDefault(); if (queueAdd($('#linkIn').value, true)) { $('#linkIn').value = ''; $('#linkIn').blur(); } });
   $('#btnPaste').addEventListener('click', async () => {
-    try { const t = APP ? window.HystApp.clipboard() : await navigator.clipboard.readText(); if (!queueAdd(t)) $('#linkIn').focus(); }
+    try { const t = APP ? window.HystApp.clipboard() : await navigator.clipboard.readText(); if (!queueAdd(t, true)) $('#linkIn').focus(); }
     catch { $('#linkIn').focus(); toast('Long-press the box and tap Paste'); }
   });
-  $('#sendOk').addEventListener('click', () => $('#sendOverlay').classList.add('hidden'));
+  $('#sendOk').addEventListener('click', hideOverlay);
+  // tap anywhere to dismiss the "Sent!" screen early
+  $('#sendOverlay').addEventListener('click', e => { if ($('#sendOverlay').classList.contains('done')) hideOverlay(); });
   $('#reacts').addEventListener('click', e => { const b = e.target.closest('button[data-e]'); if (b) psend({ t: 'react', e: b.dataset.e }); });
   $('#pSkip').addEventListener('click', () => psend({ t: 'skip' }));
   // "All tapes" stays the way you left it (closed by default)
