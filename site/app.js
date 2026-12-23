@@ -851,7 +851,14 @@ function startPhone(code, sharedText) {
   else { $('#pMain').classList.remove('hidden'); renderPhone(); if (sharedFlow) sendOverlay('wait'); }
   connectPhone();
 }
-function pStatus(t) { $('#pStatus').textContent = t || ''; }
+// Connection messages. Brief reconnects (switching apps, a network blip) usually finish in well under a
+// second, so "connecting"-type messages only appear if they're still true after a moment.
+let pStatusT = null;
+function pStatus(t, soon) {
+  clearTimeout(pStatusT);
+  if (soon) { pStatusT = setTimeout(() => { $('#pStatus').textContent = t; }, 1500); return; }
+  $('#pStatus').textContent = t || '';
+}
 
 function connectPhone() {
   if (typeof Peer === 'undefined') return pStatus('Could not load the connection library. Check your internet.');
@@ -861,7 +868,7 @@ function connectPhone() {
     cpeer.on('disconnected', () => { try { cpeer.reconnect(); } catch {} });
     cpeer.on('error', err => {
       if (err.type === 'peer-unavailable') { pStatus('Can’t find room ' + me.code + '. Is the TV screen open? Retrying…'); later(); }
-      else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { pStatus('Connection trouble, retrying…'); later(); }
+      else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { pStatus('Connection trouble, retrying…', true); later(); }
     });
   } else if (cpeer.open) dial();
 }
@@ -880,7 +887,7 @@ function later() { clearTimeout(retryT); retry = Math.min(retry + 1, 6); retryT 
 function dial() {
   if (!me.name) return;
   try { conn && conn.close(); } catch {}
-  pStatus('Connecting to room ' + me.code + '…');
+  if (!$('#pStatus').textContent) pStatus('Connecting to room ' + me.code + '…', true);
   conn = cpeer.connect(PREFIX + me.code, { reliable: true });
   conn.on('open', () => {
     retry = 0; pStatus('');
@@ -888,7 +895,7 @@ function dial() {
     for (const o of outbox) conn.send({ t: 'add', id: o.id, url: o.url });
   });
   conn.on('data', onPhoneMsg);
-  conn.on('close', () => { pStatus('Lost the TV, reconnecting…'); later(); });
+  conn.on('close', () => { pStatus('Lost the TV, reconnecting…', true); later(); });
   conn.on('error', () => later());
 }
 function onPhoneMsg(d) {

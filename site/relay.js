@@ -55,10 +55,13 @@ class RelayPeer extends Emitter {
     ws.onopen = () => {
       this._lastRx = Date.now();
       ws.send(JSON.stringify({ op: 'register', id: this._wantId }));
+      ws.send(JSON.stringify({ op: 'ping' }));                         // learn right away whether this server answers pings
       clearInterval(this._hb);
       this._hb = setInterval(() => {
         if (this._ws !== ws) return clearInterval(this._hb);
-        if (Date.now() - this._lastRx > this._hbDead) return this._drop(ws); // silent too long: it's dead
+        // silent too long: it's dead (only once this server has shown it answers pings; an older relay
+        // doesn't, and a quiet-but-fine connection must not be dropped over and over)
+        if (this._pongs && Date.now() - this._lastRx > this._hbDead) return this._drop(ws);
         this._send({ op: 'ping' });
       }, this._hbEvery);
     };
@@ -79,6 +82,7 @@ class RelayPeer extends Emitter {
     const ws = this._ws;
     if (!ws) { clearTimeout(this._timer); this._timer = null; this._fails = 0; return this._connect(); }
     if (ws.readyState !== 1) return; // still connecting
+    if (!this._pongs) return;        // this server doesn't answer pings (older relay): can't probe, leave it be
     const sent = Date.now();
     this._send({ op: 'ping' });
     clearTimeout(this._probe);
@@ -103,7 +107,7 @@ class RelayPeer extends Emitter {
       case 'accept': if (conn) { conn.open = true; conn.emit('open'); } break;
       case 'data': if (conn) conn.emit('data', m.data); break;
       case 'close': if (conn) conn._closed(); break;
-      case 'pong': break;
+      case 'pong': this._pongs = true; break;   // this server answers pings (remembered across reconnects)
       case 'error':
         if (m.type === 'peer-unavailable') {
           if (conn) { this._conns.delete(m.cid); conn.emit('error', mkErr(m.type)); }
