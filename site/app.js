@@ -986,23 +986,41 @@ function wakePhone() {
   if (cpeer.check) cpeer.check();                                  // relay: reconnect now / verify it's alive
   else if (cpeer.disconnected) { try { cpeer.reconnect(); } catch {} }
   if (cpeer.open && (!conn || !conn.open)) dial();
+  // safety net: still not back in the room a few seconds later? start the connection over (what a refresh does)
+  clearTimeout(wakeT);
+  wakeT = setTimeout(() => { if (document.visibilityState === 'visible' && me.code && me.name && !(conn && conn.open)) freshConnection(); }, 8000);
 }
+let wakeT = null, lastInRoom = Date.now();
+function freshConnection() {
+  const old = conn; conn = null; try { old && old.close(); } catch {}
+  try { cpeer && cpeer.destroy(); } catch {}
+  cpeer = null; retry = 0; lastInRoom = Date.now();
+  connectPhone();
+}
+// ...and while the page is open: disconnected for 20 s (and not in the background)? start over too
+setInterval(() => {
+  if (document.visibilityState !== 'visible' || !me.code || !me.name) return;
+  if (conn && conn.open) lastInRoom = Date.now();
+  else if (Date.now() - lastInRoom > 20000) freshConnection();
+}, 5000);
 for (const ev of ['visibilitychange', 'resume']) document.addEventListener(ev, wakePhone);
 for (const ev of ['pageshow', 'online', 'focus']) window.addEventListener(ev, wakePhone);
 function later() { clearTimeout(retryT); retry = Math.min(retry + 1, 6); retryT = setTimeout(connectPhone, 1500 * retry); }
 function dial() {
   if (!me.name) return;
-  try { conn && conn.close(); } catch {}
+  const old = conn; conn = null; try { old && old.close(); } catch {}
   if (!$('#pStatus').textContent) pStatus('Connecting to room ' + me.code + '…', true);
-  conn = cpeer.connect(PREFIX + me.code, { reliable: true });
-  conn.on('open', () => {
-    retry = 0; pStatus('');
-    conn.send({ t: 'hello', pid: me.pid, name: me.name });
-    for (const o of outbox) conn.send({ t: 'add', id: o.id, url: o.url });
+  // each handler only acts for its own connection: an old one closing late must not trigger another redial
+  const c = conn = cpeer.connect(PREFIX + me.code, { reliable: true });
+  c.on('open', () => {
+    if (c !== conn) return;
+    retry = 0; pStatus(''); lastInRoom = Date.now();
+    c.send({ t: 'hello', pid: me.pid, name: me.name });
+    for (const o of outbox) c.send({ t: 'add', id: o.id, url: o.url });
   });
-  conn.on('data', onPhoneMsg);
-  conn.on('close', () => { pStatus('Lost the TV, reconnecting…', true); later(); });
-  conn.on('error', () => later());
+  c.on('data', d => { if (c === conn) onPhoneMsg(d); });
+  c.on('close', () => { if (c !== conn) return; pStatus('Lost the TV, reconnecting…', true); later(); });
+  c.on('error', () => { if (c === conn) later(); });
 }
 function onPhoneMsg(d) {
   if (!d || typeof d !== 'object') return;

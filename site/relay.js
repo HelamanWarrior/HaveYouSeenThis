@@ -51,8 +51,13 @@ class RelayPeer extends Emitter {
     if (this.destroyed) return;
     let ws;
     try { ws = new WebSocket(this._url()); } catch (e) { this._ws = null; return this._lost(); }
-    this._ws = ws;
+    this._ws = ws; this._connStart = Date.now();
+    // An attempt made while the phone is in the background can hang in "connecting" forever (never opens,
+    // never fails), which blocked every retry. Give up on it after a few seconds and try again.
+    clearTimeout(this._connT);
+    this._connT = setTimeout(() => { if (this._ws === ws && ws.readyState !== 1) this._drop(ws); }, this._opts.connectTimeout || 6000);
     ws.onopen = () => {
+      clearTimeout(this._connT);
       this._lastRx = Date.now();
       ws.send(JSON.stringify({ op: 'register', id: this._wantId }));
       ws.send(JSON.stringify({ op: 'ping' }));                         // learn right away whether this server answers pings
@@ -81,7 +86,11 @@ class RelayPeer extends Emitter {
     if (this.destroyed) return;
     const ws = this._ws;
     if (!ws) { clearTimeout(this._timer); this._timer = null; this._fails = 0; return this._connect(); }
-    if (ws.readyState !== 1) return; // still connecting
+    if (ws.readyState === 0) {        // still "connecting": fine if it just started, otherwise it's hung
+      if (Date.now() - (this._connStart || 0) > 2500) { this._drop(ws); if (!this._ws && !this.destroyed) { clearTimeout(this._timer); this._timer = null; this._connect(); } }
+      return;
+    }
+    if (ws.readyState !== 1) return;
     if (!this._pongs) return;        // this server doesn't answer pings (older relay): can't probe, leave it be
     const sent = Date.now();
     this._send({ op: 'ping' });
@@ -118,7 +127,7 @@ class RelayPeer extends Emitter {
   }
   _lost() {
     this.open = false;
-    clearInterval(this._hb); clearTimeout(this._probe);
+    clearInterval(this._hb); clearTimeout(this._probe); clearTimeout(this._connT);
     for (const c of [...this._conns.values()]) c._closed();
     if (this.destroyed) return;
     this._fails++;
@@ -141,7 +150,7 @@ class RelayPeer extends Emitter {
   disconnect() { if (this._ws) { const ws = this._ws; this._ws = null; ws.close(); this._lost(); } }
   destroy() {
     if (this.destroyed) return;
-    this.destroyed = true; clearTimeout(this._timer); clearInterval(this._hb); clearTimeout(this._probe);
+    this.destroyed = true; clearTimeout(this._timer); clearInterval(this._hb); clearTimeout(this._probe); clearTimeout(this._connT);
     for (const c of [...this._conns.values()]) c._closed();
     if (this._ws) { const ws = this._ws; this._ws = null; try { ws.close(); } catch {} }
     this.open = false; this.disconnected = true;
