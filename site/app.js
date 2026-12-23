@@ -188,7 +188,7 @@ function openHostPeer(tries) {
   peer.on('open', () => setStatus('Live: phones can join', true));
   peer.on('connection', conn => {
     conn.on('data', d => onHostMsg(conn, d));
-    conn.on('close', () => { if (conn.pid && conns.get(conn.pid) === conn) { conns.delete(conn.pid); renderHost(); broadcast(); } });
+    conn.on('close', () => { if (conn.pid && conns.get(conn.pid) === conn) { conns.delete(conn.pid); lastSent.delete(conn.pid); renderHost(); broadcast(); } });
   });
   peer.on('disconnected', () => { setStatus('Reconnecting…'); setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch {} }, 2000); });
   peer.on('error', err => {
@@ -209,7 +209,7 @@ function onHostMsg(conn, d) {
   if (d.t === 'hello') {
     const pid = String(d.pid || '').slice(0, 40); if (!pid) return;
     const name = String(d.name || 'Someone').trim().slice(0, 20) || 'Someone';
-    conn.pid = pid; conns.set(pid, conn);
+    conn.pid = pid; conns.set(pid, conn); lastSent.delete(pid);
     if (!S.players[pid]) { S.players[pid] = { name, items: [] }; S.order.push(pid); joinRotation(pid); }
     S.players[pid].name = name;
     broadcast(); return;
@@ -257,7 +257,7 @@ function allTapes() {
   return [...by('playing'), ...by('queued').sort((a, b) => (a.i.at || 0) - (b.i.at || 0)),
     ...by('played').sort((a, b) => (b.i.playedAt || 0) - (a.i.playedAt || 0)).slice(0, 30)];
 }
-function stateFor(pid) {
+function stateFor(pid, all = allTapes()) {
   const P = S.players[pid];
   const nowP = S.now && S.players[S.now.pid];
   const nowIt = S.now && findItem(S.now.pid, S.now.id);
@@ -272,10 +272,30 @@ function stateFor(pid) {
     players: S.order.map(q => ({ name: S.players[q].name, me: q === pid, online: conns.has(q),
       queued: S.players[q].items.filter(i => i.status === 'queued').length })),
     mine: P ? P.items.map(i => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null })) : [],
-    all: allTapes().map(({ i, pid: q, pi }) => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null, from: S.players[q].name, pi, mine: q === pid }))
+    all: all.map(({ i, pid: q, pi }) => ({ id: i.id, url: i.url, platform: i.platform, status: i.status, title: i.title || null, from: S.players[q].name, pi, mine: q === pid }))
   };
 }
-function broadcast() { for (const pid of conns.keys()) send(pid, stateFor(pid)); saveHost(); renderHost(); }
+// Phones get the room state. Changes that come in a burst (everyone reconnecting, several reels at once)
+// go out as one update ~80 ms later; the shared tape list is built once per update; and a phone whose
+// view didn't change isn't sent anything. The TV's own screen updates straight away.
+let flushT = null;
+const lastSent = new Map();   // pid -> the state JSON that phone last got
+function broadcast() {
+  renderHost();
+  if (!flushT) flushT = setTimeout(flushState, 80);
+}
+function flushState() {
+  clearTimeout(flushT); flushT = null;
+  if (!S) return;
+  const all = allTapes();
+  for (const pid of conns.keys()) {
+    const st = stateFor(pid, all), json = JSON.stringify(st);
+    if (lastSent.get(pid) === json) continue;
+    lastSent.set(pid, json); send(pid, st);
+  }
+  saveHost();
+}
+addEventListener('pagehide', () => { if (flushT) flushState(); });
 
 const STRIPES = ['var(--s1)', 'var(--s5)', 'var(--s3)', 'var(--s4)', 'var(--s2)'];
 const pcolor = pid => STRIPES[Math.max(0, S.order.indexOf(pid)) % STRIPES.length];
