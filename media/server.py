@@ -203,8 +203,10 @@ def download(mid, url):
             "outtmpl": os.path.join(work, "v.%(ext)s"),
             # Best video+audio, preferring H.264/AAC so every browser and TV can play it.
             # Resolution must rank above the audio codec, or a low-res file with built-in audio wins.
+            # At equal resolution, prefer one plain file (https) over HLS segments: quicker to fetch.
             "format": f"bv*[height<={MAX_HEIGHT}]+ba/b[height<={MAX_HEIGHT}]/bv*+ba/b",
-            "format_sort": ["vcodec:h264", "res", "acodec:aac", "br"],
+            "format_sort": ["vcodec:h264", "res", "proto:https", "acodec:aac", "br"],
+            "concurrent_fragment_downloads": 4,   # HLS-only videos (e.g. Pinterest): 4 segments at a time
             "merge_output_format": "mp4",
             "postprocessors": [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}],
             "max_filesize": MAX_FILESIZE,
