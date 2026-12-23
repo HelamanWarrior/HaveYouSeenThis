@@ -44,9 +44,21 @@ function h(tag, props, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
   return el;
 }
+// QR codes are only drawn on the TV, so the library (57 KB) is loaded the first time one is needed
+// instead of on every page (phones never use it)
+let qrLib = null;
+function loadQR() {
+  if (window.qrcode) return Promise.resolve();
+  return qrLib || (qrLib = new Promise((resolve, reject) => {
+    const sc = document.createElement('script'); sc.src = 'vendor/qrcode.js';
+    sc.onload = resolve; sc.onerror = () => { qrLib = null; reject(new Error('qrcode')); };
+    document.head.append(sc);
+  }));
+}
 function qr(el, text) {
-  const q = qrcode(0, 'M'); q.addData(text); q.make();
-  el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  const draw = () => { const q = qrcode(0, 'M'); q.addData(text); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
+  if (window.qrcode) return draw();
+  loadQR().then(draw, () => { el.textContent = 'Open ' + text; });
 }
 let toastT;
 function toast(msg) {
