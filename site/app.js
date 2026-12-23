@@ -112,7 +112,16 @@ function freshState(code) {
   return { code, created: Date.now(), players: {}, order: [], round: [], roundNo: 0, lastPid: null, now: null,
     settings: { igSecs: 45, igWin: false, anySkip: true, gapSecs: 10, reactions: true } };
 }
-const saveHost = () => store.set('host', S);
+// Saving the room (so a reload picks up where it left off) writes the whole state, which blocks the page
+// briefly. Coalesce: at most one write per 500 ms, always with the latest state; written right away
+// when the page is hidden or closing.
+let saveT = null;
+function saveNow() { clearTimeout(saveT); saveT = null; if (S) store.set('host', S); }
+const saveHost = () => { if (!saveT) saveT = setTimeout(saveNow, 500); };
+// Page closing / TV switching away: send the pending phone update (which also saves), then write the save
+function flushPending() { if (flushT) flushState(); if (saveT) saveNow(); }
+addEventListener('pagehide', flushPending);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPending(); });
 const pendingItem = pid => S.players[pid]?.items.find(i => i.status === 'queued');
 const findItem = (pid, id) => S.players[pid]?.items.find(i => i.id === id);
 
@@ -295,7 +304,7 @@ function flushState() {
   }
   saveHost();
 }
-addEventListener('pagehide', () => { if (flushT) flushState(); });
+
 
 const STRIPES = ['var(--s1)', 'var(--s5)', 'var(--s3)', 'var(--s4)', 'var(--s2)'];
 const pcolor = pid => STRIPES[Math.max(0, S.order.indexOf(pid)) % STRIPES.length];
@@ -1137,7 +1146,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   });
   $('#anySkip').addEventListener('change', e => { S.settings.anySkip = e.target.checked; saveHost(); });
   $('#reactOn').addEventListener('change', e => { S.settings.reactions = e.target.checked; broadcast(); toast(e.target.checked ? 'Reactions on' : 'Reactions off'); });
-  $('#btnEnd').addEventListener('click', () => { store.del('host'); try { peer && peer.destroy(); } catch {} location.href = BASE; });
+  $('#btnEnd').addEventListener('click', () => {
+    clearTimeout(saveT); clearTimeout(flushT); S = null;   // nothing pending may save the room again
+    store.del('host'); try { peer && peer.destroy(); } catch {} location.href = BASE;
+  });
   document.addEventListener('keydown', e => {
     if ($('#host').classList.contains('hidden')) return;
     const wasHidden = $('#host').classList.contains('deck-off');
