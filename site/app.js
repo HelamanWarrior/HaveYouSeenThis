@@ -9,8 +9,6 @@ const BASE = location.origin + location.pathname.replace(/index\.html$/, '');
 // Optional: point at your own PeerJS server, e.g. window.HYST_PEER = {host:'peer.example.com', port:443, secure:true}
 const TV = !!window.HystTV || params.has('tv');      // inside the Android TV app
 const APP = !!window.HystApp;                         // inside the Android phone app
-// Where the phone app is downloaded from (the latest GitHub release)
-const APK_URL = window.HYST_APK_URL || 'https://github.com/boyan-g/HaveYouSeenThis/releases/download/latest/HaveYouSeenThis-Phone.apk';
 const PEER_OPTS = Object.assign({ debug: 0 }, window.HYST_PEER || {});
 // Self-hosted: a media service downloads Instagram/Facebook reels so they play as a plain full-screen video
 const MEDIA = window.HYST_MEDIA || null;
@@ -1110,11 +1108,6 @@ function renderPhone() {
 }
 
 /* PWA install (gives the Share-menu entry on Android) */
-// Android browser, not the app, not installed yet: a small link to the app in the footer (no big card in the way)
-if (!APP && /Android/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches) {
-  $('#apkLink').href = APK_URL;
-  $('#apkWrap').classList.remove('hidden');
-}
 window.addEventListener('appinstalled', () => toast('Installed. Look for it in the Share menu.'));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
