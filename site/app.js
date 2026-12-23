@@ -499,16 +499,16 @@ function renderBreakTick() {
   $('#brkTag').classList.toggle('blink', !brk.paused);
   pauseLbl(brk.paused ? 'Resume' : 'Hold');
 }
-async function watchReady(token, it) {
-  // Show on the break screen when the next reel has finished downloading
+function watchReady(token, it) {
+  // Show on the break screen when the next reel has finished downloading (no polling of its own)
   if (!canDirect(it)) return;
-  for (let i = 0; i < 60; i++) {
-    let r; try { r = await prepareMedia(it.url); } catch { return; }
-    if (!brk || brk.token !== token) return;
-    if (r.status === 'ready') { $('#brkReady').textContent = '✓ Ready'; $('#brkReady').classList.add('ok'); return; }
-    if (r.status !== 'working') { $('#brkReady').textContent = 'Will use the ' + PNAME[it.platform] + ' player'; return; }
-    await sleep(1500);
-  }
+  const e = trackMedia(it);
+  const show = () => {
+    if (!brk || brk.token !== token) return off();
+    if (e.status === 'ready') { $('#brkReady').textContent = '✓ Ready'; $('#brkReady').classList.add('ok'); off(); }
+    else if (e.status === 'error') { $('#brkReady').textContent = 'Will use the ' + PNAME[it.platform] + ' player'; off(); }
+  };
+  const off = onMedia(e, show); show();
 }
 
 function startTimer(secs, token) {
@@ -595,7 +595,82 @@ async function prepareMedia(url) {
     const j = await r.json().catch(() => ({}));
     return { status: 'error', error: (j.error || 'Host key rejected') + '. Check the host key in Settings' };
   }
+  if (r.status >= 400) throw new Error('HTTP ' + r.status);   // e.g. 429 from the rate limit: try again later
   return r.json();
+}
+
+/* ---------- Media status: one tracker per reel, one scheduler for all requests ----------
+   The playing reel and the next one are checked often; the rest of the queue every few seconds; and the
+   TV never sends more than one request per PACE_MS (nginx allows 2/s per IP), however long the queue is.
+   Prefetching, the break screen's "✓ Ready" and playback all read the same tracker. */
+const media = new Map();                 // url -> { url, it, status, src, error, meta, next, done, inflight, fails, readyTries, subs }
+const HOT_MS = 1200, COOL_MS = 5000, PACE_MS = 600;
+let pumpT = null, lastPoll = 0, lastHot = false;
+function trackMedia(it) {
+  let e = media.get(it.url);
+  if (!e) { e = { url: it.url, it, status: 'unknown', next: 0, done: false, inflight: false, fails: 0, readyTries: 0, subs: new Set() }; media.set(it.url, e); }
+  e.it = it;
+  pump();
+  return e;
+}
+function onMedia(e, f) { e.subs.add(f); return () => e.subs.delete(f); }
+function hotUrls() {                     // the reel on screen (if still downloading) and the next one
+  const hot = new Set(), add = it => it && hot.add(it.url);
+  if (!S) return hot;
+  if (S.now) add(findItem(S.now.pid, S.now.id));
+  if (brk) add(findItem(brk.pid, brk.id));
+  const nx = upcoming()[0]; if (nx) add(pendingItem(nx));
+  return hot;
+}
+function pump() {
+  clearTimeout(pumpT); pumpT = null;
+  const open = [...media.values()].filter(e => !e.done);
+  if (!open.length) return;
+  const now = Date.now();
+  if (now - lastPoll >= PACE_MS) {
+    // "hot" = on screen or next up AND still downloading (once ready, only the title is pending: no rush)
+    const hotSet = hotUrls(), isHot = e => hotSet.has(e.url) && e.status !== 'ready';
+    const due = open.filter(e => !e.inflight && now >= e.next);
+    const hot = due.filter(isHot);
+    // the rest: reels never asked about first (that starts their download), then whoever is most overdue
+    const rest = due.filter(e => !isHot(e)).sort((a, b) => ((b.status === 'unknown') - (a.status === 'unknown')) || (a.next - b.next));
+    // alternate, so the hot reels (checked every HOT_MS) can never starve the rest of the queue
+    const pick = (lastHot && rest.length) || !hot.length ? rest[0] : hot[0];
+    if (pick) { lastPoll = now; lastHot = isHot(pick); pollMedia(pick, lastHot, hotSet.has(pick.url)); }
+  }
+  pumpT = setTimeout(pump, Math.max(50, PACE_MS - (Date.now() - lastPoll)));
+}
+async function pollMedia(e, hot, onScreen) {
+  e.inflight = true;
+  let r = null; try { r = await prepareMedia(e.url); } catch {}
+  e.inflight = false;
+  if (!r) {                              // refused / unreachable: back off, never give up on the title for good
+    // (the reel on screen / next up keeps retrying at a steady pace; the rest of the queue backs off further each time)
+    e.fails++; e.next = Date.now() + (hot ? 1500 : Math.min(30000, COOL_MS * e.fails));
+    if (e.fails >= 8 && e.status !== 'ready') { e.status = 'error'; e.error = 'Media service unreachable'; e.done = true; }
+  } else {
+    e.fails = 0; e.status = r.status; e.src = r.src || e.src; e.error = r.error;
+    if (r.meta) { e.meta = r.meta; applyMeta(e.it, r.meta); }
+    if (r.status === 'error') e.done = true;
+    // ready: done once the title is in (or a few tries later, for files cached before titles existed)
+    if (r.status === 'ready' && (e.meta || ++e.readyTries >= 6)) e.done = true;
+    // on screen / next but only missing its title: a bit sooner than the rest, so the TV can show it
+    e.next = Date.now() + (hot ? HOT_MS : onScreen && !e.meta ? 2000 : COOL_MS);
+  }
+  for (const f of [...e.subs]) f(e);
+  pump();
+}
+// Resolves when the reel is ready (or failed), or with null if playback moved on (token changed)
+function mediaReady(it, token, timeoutMs) {
+  const e = trackMedia(it);
+  if (e.status === 'ready' || e.status === 'error') return Promise.resolve(e);
+  e.next = Math.min(e.next, Date.now()); pump();   // it's on screen now: ask right away
+  return new Promise(resolve => {
+    const finish = v => { off(); clearInterval(iv); clearTimeout(to); resolve(v); };
+    const check = () => { if (token !== playToken) finish(null); else if (e.status === 'ready' || e.status === 'error') finish(e); };
+    const off = onMedia(e, check), iv = setInterval(check, 300);
+    const to = setTimeout(() => finish({ status: 'error', error: 'Download is taking too long' }), timeoutMs);
+  });
 }
 /* ---------- Titles: what the reel is called and who posted it ---------- */
 // The media service reads them while downloading; TikTok (played as an embed) has them in its oEmbed info.
@@ -613,22 +688,11 @@ function applyMeta(it, meta) {
     broadcast(); // phones get the title, the TV shows it, the room is saved
   }
 }
-const fetching = new Set();
-async function prefetchMedia(it) {
-  if (!it || fetching.has(it.id)) return;
-  if (it.platform === 'tiktok') return fetchTikTokMeta(it);
-  if (!canDirect(it)) return;
-  // Start the download, then keep asking until it's ready and the title has come in
-  fetching.add(it.id);
-  try {
-    for (let i = 0, ready = 0; i < 90 && ready < 5; i++) {
-      let r; try { r = await prepareMedia(it.url); } catch { break; }
-      applyMeta(it, r.meta);
-      if (r.status === 'error') break;
-      if (r.status === 'ready') { if (r.meta && r.meta.title !== undefined) break; ready++; }
-      await sleep(2000);
-    }
-  } finally { fetching.delete(it.id); }
+const fetching = new Set();           // TikTok oEmbed lookups in flight
+function prefetchMedia(it) {
+  if (!it) return;
+  if (it.platform === 'tiktok') { if (!fetching.has(it.id)) fetchTikTokMeta(it); return; }
+  if (canDirect(it)) trackMedia(it);   // the scheduler starts the download and collects title / ready
 }
 async function fetchTikTokMeta(it) {
   if (it.title) return;
@@ -644,16 +708,8 @@ async function fetchTikTokMeta(it) {
 async function playDirect(it, token) {
   const box = h('div', { class: 'loading' }, h('div', null, h('div', { class: 'spin' }), h('p', null, 'Getting the ' + PNAME[it.platform] + ' reel ready…')));
   $('#frame').append(box);
-  const t0 = Date.now(); let res;
-  for (;;) {
-    try { res = await prepareMedia(it.url); } catch { res = { status: 'error', error: 'Media service unreachable' }; }
-    applyMeta(it, res.meta);
-    if (token !== playToken) return;
-    if (res.status !== 'working') break;
-    if (Date.now() - t0 > 60000) { res = { status: 'error', error: 'Download is taking too long' }; break; }
-    await sleep(1200);
-    if (token !== playToken) return;
-  }
+  const res = await mediaReady(it, token, 60000);
+  if (!res || token !== playToken) return;
   box.remove();
   if (res.status !== 'ready') return directFallback(it, token, res.error);
 
@@ -1055,7 +1111,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     else if (brk) { brk.total = S.settings.gapSecs; brk.left = Math.max(0, S.settings.gapSecs); brk.paused = false; renderBreakTick(); broadcast(); }
   });
   $('#hostKey').addEventListener('change', e => {
-    const k = e.target.value.trim(); store.set('hostKey', k); mediaKeyOk = true;
+    const k = e.target.value.trim(); store.set('hostKey', k); mediaKeyOk = true; media.clear();
     toast(k ? 'Host key saved' : 'Host key removed');
     if (k && S) for (const pid of S.order) for (const it of S.players[pid].items) if (it.status === 'queued') prefetchMedia(it);
   });
