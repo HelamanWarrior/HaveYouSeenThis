@@ -983,7 +983,7 @@ function onPhoneMsg(d) {
     const before = outbox.length;
     outbox = outbox.filter(o => !known.has(o.id));
     if (outbox.length < before) {
-      if (pasteFlow && known.has(pasteFlow)) { lastSharedId = pasteFlow; pasteFlow = null; sendOverlay('done', d, null, 1400); }
+      if (pasteFlow && known.has(pasteFlow)) { lastSharedId = pasteFlow; pasteFlow = null; sendOverlay('done', d, null, 2600); }
       else if (!sharedFlow) toast('Added to the queue ✓');
       if (sharedFlow && !outbox.length) {
         sharedFlow = false; sendOverlay('done', d);
@@ -1015,7 +1015,7 @@ function hideOverlay() {
   o.classList.add('closing');
   overlayT = setTimeout(() => { o.classList.add('hidden'); o.classList.remove('closing'); }, 260);
 }
-function sendOverlay(kind, st, msg, stayMs = 2200) {
+function sendOverlay(kind, st, msg, stayMs = 2800) {
   const o = $('#sendOverlay');
   clearTimeout(overlayT); clearTimeout(overlayWait);
   o.classList.remove('hidden', 'wait', 'done', 'err', 'closing'); $('#sendOk').classList.add('hidden');
