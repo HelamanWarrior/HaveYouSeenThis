@@ -336,7 +336,9 @@ function stopPlayback() {
 // Progress bars move with transform (compositor only), never by changing their width
 function setBars(frac, withBreak) {
   const t = 'scaleX(' + Math.max(0, Math.min(1, frac)).toFixed(4) + ')';
-  $('#tbar').style.transform = t; $('#stageBar').style.transform = t;
+  $('#tbar').style.transform = t;
+  // during a break the blue screen has its own bar in the middle; the bottom bar stays empty
+  $('#stageBar').style.transform = withBreak ? 'scaleX(0)' : t;
   if (withBreak) $('#brkBar i').style.transform = t;
 }
 function pauseLbl(txt) {

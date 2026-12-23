@@ -309,6 +309,7 @@ body[data-screen=host]{overflow:hidden}
 #hint{position:absolute;left:50%;bottom:15vh;transform:translateX(-50%);z-index:8;max-width:80%;text-align:center;
   font:3vh/1.15 VT323;letter-spacing:.04em;text-transform:uppercase;color:var(--osd);background:rgba(10,8,14,.85);padding:1.2vh 2vw;border-left:.7vh solid var(--s5)}
 #stageBar{position:absolute;left:0;bottom:0;height:.7vh;background:var(--s5);z-index:7;width:100%;transform:scaleX(0);transform-origin:left}
+#stage:has(#break:not(.hidden)) #stageBar{visibility:hidden}
 .floaty{position:absolute;bottom:10vh;font-size:7vh;z-index:7;pointer-events:none;animation:rise 2.6s ease-out forwards;text-align:center;line-height:1}
 .floaty small{display:block;margin-top:.6vh;font:2.4vh VT323;letter-spacing:.06em;text-transform:uppercase;color:var(--osd);background:rgba(0,0,0,.6);padding:.2vh .6vw}
 @keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1;transform:translateY(-4vh) scale(1.1)}100%{transform:translateY(-60vh) scale(1);opacity:0}}
