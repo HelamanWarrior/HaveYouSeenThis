@@ -1153,6 +1153,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     b.addEventListener('click', () => { goFullscreen(); startHost(saved); });
   }
   $('#btnHost').addEventListener('click', () => { goFullscreen(); startHost(null); });
+  // keep the code box honest: letters only, max 4. maxlength alone is bypassed by paste, some
+  // Android keyboards, and programmatic values — and anything else would just be stripped at submit.
+  $('#joinCode').addEventListener('input', e => {
+    const el = e.target;
+    const v = el.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    if (v !== el.value) el.value = v;
+  });
   $('#joinForm').addEventListener('submit', e => {
     e.preventDefault();
     const c = $('#joinCode').value.trim().toUpperCase().replace(/[^A-Z]/g, '');
