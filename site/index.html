@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preload" href="fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/bungee.woff2" as="font" type="font/woff2" crossorigin>
 <script>
   // Lite mode for weak TV boxes / old phones: same look, minus the costly effects.
   // Auto-detected; ?lite=1 or ?lite=0 forces it (remembered on this device).
@@ -308,7 +309,7 @@ body[data-screen=host]{overflow:hidden}
 /* messages on the TV */
 #hint{position:absolute;left:50%;bottom:15vh;transform:translateX(-50%);z-index:8;max-width:80%;text-align:center;
   font:3vh/1.15 VT323;letter-spacing:.04em;text-transform:uppercase;color:var(--osd);background:rgba(10,8,14,.85);padding:1.2vh 2vw;border-left:.7vh solid var(--s5)}
-#stageBar{position:absolute;left:0;bottom:0;height:.7vh;background:var(--s5);z-index:7;width:100%;transform:scaleX(0);transform-origin:left}
+#stageBar{position:absolute;left:0;bottom:0;height:.7vh;background:var(--s5);z-index:7;width:100%;transform:scaleX(0);transform-origin:left;will-change:transform}
 #stage:has(#break:not(.hidden)) #stageBar{visibility:hidden}
 .floaty{position:absolute;bottom:10vh;font-size:7vh;z-index:7;pointer-events:none;animation:rise 2.6s ease-out forwards;text-align:center;line-height:1}
 .floaty small{display:block;margin-top:.6vh;font:2.4vh VT323;letter-spacing:.06em;text-transform:uppercase;color:var(--osd);background:rgba(0,0,0,.6);padding:.2vh .6vw}
@@ -381,7 +382,7 @@ body[data-screen=host]{overflow:hidden}
 #brkCount{font-size:24vh;line-height:.75}
 #brkReady.ok{color:#b7ffcb}
 #brkBar{height:1.8vh;background:rgba(255,255,255,.22);position:relative}
-#brkBar i{position:absolute;inset:0;background:#fff;transform:scaleX(0);transform-origin:left}
+#brkBar i{position:absolute;inset:0;background:#fff;transform:scaleX(0);transform-origin:left;will-change:transform}
 /* the deck: controls that appear when you press a key or move the mouse */
 #deck{position:absolute;z-index:10;left:50%;bottom:3vh;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:14px 16px 18px;border-radius:18px;max-width:calc(100vw - 24px);
   background:var(--noise),linear-gradient(180deg,#2e2934,#19161d);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 2px 0 var(--edge),0 24px 50px -10px rgba(0,0,0,.9);
@@ -390,7 +391,7 @@ body[data-screen=host]{overflow:hidden}
 #deck .vfd .code{font-size:34px}
 #status{font:16px/1.1 VT323;letter-spacing:.06em;text-transform:uppercase;color:var(--vfd);opacity:.85;white-space:nowrap}
 #deck .tbar{height:4px;border-radius:2px;background:var(--vfd-dim);overflow:hidden}
-#tbar{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:var(--vfd);box-shadow:0 0 6px var(--vfd)}
+#tbar{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:var(--vfd);box-shadow:0 0 6px var(--vfd);will-change:transform}
 .deck-keys{display:flex;gap:10px}
 #host.deck-off #deck,#host.deck-off #settings{opacity:0;transform:translate(-50%,30px);pointer-events:none}
 #host.deck-off #settings{transform:translateY(30px)}
@@ -736,7 +737,8 @@ body[data-screen=host] #toast::before{display:none}
 <script>
   // PeerJS (WebRTC) is only needed when no relay is configured (the Cloudflare version); self-hosted
   // setups use the relay, so skip downloading and parsing it. Written in place so it loads before app.js.
-  if (!window.HYST_RELAY) document.write('<script src="vendor/peerjs.min.js"><\/script>');
+  // (the preconnect warms the TLS handshake to the PeerJS cloud while the library downloads/parses)
+  if (!window.HYST_RELAY) document.write('<link rel="preconnect" href="https://0.peerjs.com" crossorigin><script src="vendor/peerjs.min.js"><\/script>');
 </script>
 <script src="app.js"></script>
 </body>

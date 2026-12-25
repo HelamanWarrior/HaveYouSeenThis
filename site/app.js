@@ -296,11 +296,16 @@ function stateFor(pid, all = allTapes()) {
 }
 // Phones get the room state. Changes that come in a burst (everyone reconnecting, several reels at once)
 // go out as one update ~80 ms later; the shared tape list is built once per update; and a phone whose
-// view didn't change isn't sent anything. The TV's own screen updates straight away.
-let flushT = null;
+// view didn't change isn't sent anything. The TV's own screen redraws at most once per animation frame,
+// so a burst of messages (reactions, phones reconnecting) can't queue up a render per message.
+let flushT = null, renderT = null;
 const lastSent = new Map();   // pid -> the state JSON that phone last got
+function scheduleRender() {
+  if (renderT != null) return;
+  renderT = requestAnimationFrame(() => { renderT = null; renderHost(); });
+}
 function broadcast() {
-  renderHost();
+  scheduleRender();
   if (!flushT) flushT = setTimeout(flushState, 80);
 }
 function flushState() {
@@ -339,9 +344,13 @@ function renderHost() {
     $('#nowTitle').textContent = nowIt.title || '';
     $('#nowWhat').textContent = PNAME[nowIt.platform];
   }
-  // idle screen wording
-  $('#idleTitle').replaceChildren(S.order.length ? 'Tape’s out ' : 'Insert tape ', h('span', { class: 'blink' }, '▸'));
-  $('#idleSub').textContent = S.order.length ? 'Share another reel to keep it going' : 'Scan with your phone camera, then share a reel';
+  // idle screen wording (only when it changes: rebuilding it on every render would restart the ▸ blink)
+  const tapeOut = !!S.order.length;
+  if ($('#idleTitle').dataset.tapeout !== String(tapeOut)) {
+    $('#idleTitle').dataset.tapeout = String(tapeOut);
+    $('#idleTitle').replaceChildren(tapeOut ? 'Tape’s out ' : 'Insert tape ', h('span', { class: 'blink' }, '▸'));
+    $('#idleSub').textContent = tapeOut ? 'Share another reel to keep it going' : 'Scan with your phone camera, then share a reel';
+  }
 
   // right rail: on air + up next, as tape spines
   const order = upcoming();
