@@ -261,16 +261,16 @@ function onHostMsg(conn, d) {
     floaty(e, P.name);
     if (S.now) { const it = findItem(S.now.pid, S.now.id); if (it && S.now.pid !== pid) it.reacts++; saveHost(); }
   } else if (d.t === 'rewind') {
-    // Only the person who sent the last-played reel: during its break (queued, plays when the
-    // break ends), or anytime while the idle screen is up with nothing queued (plays at once).
+    // Only the person who sent the last-played reel: during its break (replays at once,
+    // dismissing the break), or anytime while the idle screen is up with nothing queued.
     if (brk && brk.prevPid) {
       if (brk.prevPid !== pid) return send(pid, { t: 'toast', msg: 'Only ' + S.players[brk.prevPid].name + ' can rewind that reel' });
       const prevIt = findItem(brk.prevPid, brk.prevId);
       if (!prevIt) return;
-      if ((prevIt.rewinds || 0) + brk.rewinds >= 3) return send(pid, { t: 'toast', msg: 'That reel has already been rewound 3 times' });
-      brk.rewinds++;
-      send(pid, { t: 'toast', msg: brk.rewinds === 1 ? 'Rewinding…' : 'Rewinding ×' + brk.rewinds });
-      broadcast();
+      if ((prevIt.rewinds || 0) >= 3) return send(pid, { t: 'toast', msg: 'That reel has already been rewound 3 times' });
+      brk.rewinds = 1; // endBreak() replays the last reel at once, then the queued next reel
+      endBreak();
+      send(pid, { t: 'toast', msg: 'Rewinding…' });
     } else if (idleRewind) {
       if (idleRewind.pid !== pid) return send(pid, { t: 'toast', msg: 'Only ' + S.players[idleRewind.pid].name + ' can rewind that reel' });
       const it = findItem(idleRewind.pid, idleRewind.id);
