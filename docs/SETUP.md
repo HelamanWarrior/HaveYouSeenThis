@@ -1,4 +1,4 @@
-# Setting up HaveYouSeenThis
+# Setting up Reel Party
 
 How to host the website, build the Android apps and install them. Back to the [README](../README.md).
 
@@ -58,7 +58,7 @@ when asked.
 3. Settings ▸ Apps ▸ Security & restrictions ▸ Unknown sources ▸ turn on **Downloader**.
 4. In Downloader, type `haveyouseenthis.georgievdgtl.workers.dev/tv` and install.
 
-HaveYouSeenThis then shows up among the TV's apps.
+Reel Party then shows up among the TV's apps.
 
 Later builds install over the old ones, because the apps are signed with the fixed key in
 `android/debug.keystore`. That key is the standard, public Android debug key: fine for you and
@@ -78,14 +78,14 @@ friends, but get a proper key before any Play Store release.
 For Instagram reels, the TV app taps the player for you (Instagram's player won't start by itself).
 
 **Phone app:** there's no copying or pasting links. To send a reel:
-- In Instagram, tap **➤ ▸ Share ▸ HaveYouSeenThis**. TikTok and YouTube work the same way.
+- In Instagram, tap **➤ ▸ Share ▸ Reel Party**. TikTok and YouTube work the same way.
 - A "Sent!" screen appears, then you're back in Instagram.
 - The first time, the app opens a QR scanner: point it at the TV and type your name. After that,
   sharing goes straight to that room (for 12 hours).
-- Tip: long-press HaveYouSeenThis in the Share menu and pin it, so it's always first.
+- Tip: long-press Reel Party in the Share menu and pin it, so it's always first.
 
 **No app?** Friends scan the QR code with their camera and get the website. On Android Chrome it
-offers **Install app**, which also adds HaveYouSeenThis to the Share menu (no APK needed). Without
+offers **Install app**, which also adds Reel Party to the Share menu (no APK needed). Without
 installing, they can paste links as a fallback. Any laptop browser can
 also be the big screen. Open the site and choose *Start a room*, or add `?tv=1` to the address to
 jump straight into a room.

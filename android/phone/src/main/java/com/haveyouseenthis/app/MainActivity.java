@@ -37,7 +37,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The phone app: opens the HaveYouSeenThis website and adds what a web page can't:
+ * The phone app: opens the Reel Party website and adds what a web page can't:
  * a Share-menu entry, a QR scanner and one-tap paste.
  */
 public class MainActivity extends Activity {
@@ -100,13 +100,13 @@ public class MainActivity extends Activity {
         box.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("HaveYouSeenThis");
+        title.setText("Reel Party");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
         box.addView(title);
 
         TextView msg = new TextView(this);
-        msg.setText(error != null ? error : "Address of your HaveYouSeenThis website:");
+        msg.setText(error != null ? error : "Address of your Reel Party website:");
         msg.setTextColor(error != null ? Color.parseColor("#ff8fa3") : Color.parseColor("#cfa9b9"));
         msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         msg.setPadding(0, dp(12), 0, dp(8));
@@ -167,7 +167,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setSupportMultipleWindows(false);
-        s.setUserAgentString(s.getUserAgentString() + " HaveYouSeenThisApp/1.0");
+        s.setUserAgentString(s.getUserAgentString() +  "ReelPartyApp/1.0");
         CookieManager.getInstance().setAcceptCookie(true);
 
         final String host = Uri.parse(url).getHost();

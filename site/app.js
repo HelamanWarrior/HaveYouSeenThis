@@ -1,4 +1,4 @@
-/* HaveYouSeenThis: one screen hosts, phones join. Live sync uses PeerJS (WebRTC). */
+/* Reel Party: one screen hosts, phones join. Live sync uses PeerJS (WebRTC). */
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
@@ -1322,7 +1322,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
     const t = String(text || '');
     const m = t.match(/[?&]join=([A-Za-z]{4})/) || t.trim().match(/^([A-Za-z]{4})$/);
     if (m) { startPhone(m[1].toUpperCase(), pendingShare); pendingShare = null; }
-    else toast('That QR code isn’t a HaveYouSeenThis room');
+    else toast('That QR code isn’t a Reel Party room');
   };
   $('#btnScan').addEventListener('click', () => { try { window.HystApp.scan(); } catch { toast('Scanner unavailable'); } });
   $('#btnSite').addEventListener('click', () => { try { window.HystTV.openSettings(); } catch {} });

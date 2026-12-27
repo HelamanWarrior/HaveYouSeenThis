@@ -1,4 +1,4 @@
-// HaveYouSeenThis relay: passes messages between the TV and the phones over WebSockets.
+// Reel Party relay: passes messages between the TV and the phones over WebSockets.
 // Replaces the WebRTC peer-to-peer link for self-hosting, so everything runs over
 // one HTTPS port behind a reverse proxy. Only small JSON messages pass through
 // (links, names, reactions, queue state); videos still stream from the platforms.
@@ -55,7 +55,7 @@ function originAllowed(req) {
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'application/json' });
-  res.end(JSON.stringify({ name: 'HaveYouSeenThis relay', peers: peers.size }));
+  res.end(JSON.stringify({ name: 'Reel Party relay', peers: peers.size }));
 });
 
 const wss = new WebSocketServer({
@@ -162,5 +162,5 @@ const beat = setInterval(() => {
 }, 10000);
 wss.on('close', () => clearInterval(beat));
 
-server.listen(PORT, () => console.log(`HaveYouSeenThis relay on :${PORT}${PATH}`));
+server.listen(PORT, () => console.log(`Reel Party relay on :${PORT}${PATH}`));
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { wss.close(); server.close(); process.exit(0); });

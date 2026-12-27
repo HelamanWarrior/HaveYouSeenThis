@@ -1,4 +1,4 @@
-"""HaveYouSeenThis media service.
+"""Reel Party media service.
 
 Downloads Instagram / Facebook / Pinterest / YouTube videos with yt-dlp into a cache folder, so the TV can play
 them as a plain full-screen <video> instead of the platform's embed. nginx serves the

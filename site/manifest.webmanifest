@@ -1,6 +1,6 @@
 {
-  "name": "HaveYouSeenThis",
-  "short_name": "HaveYouSeenThis",
+  "name": "Reel Party",
+  "short_name": "Reel Party",
   "description": "Send reels to the party screen. Everyone gets a fair turn.",
   "start_url": "./",
   "scope": "./",

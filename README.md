@@ -1,4 +1,4 @@
-<h1 align="center">HaveYouSeenThis</h1>
+<h1 align="center">Reel Party</h1>
 
 <p align="center"><b>Everyone's saved reels on one big screen, and everyone gets a turn.</b></p>
 
@@ -7,13 +7,13 @@
 When friends get together, the phones come out: *"have you seen this?"* Everyone crowds around a
 small screen, and the person with the most saved reels takes over the night.
 
-HaveYouSeenThis puts the reels on the TV and takes turns for you.
+Reel Party puts the reels on the TV and takes turns for you.
 
 ## How it works
 
-1. **Open HaveYouSeenThis on the TV.** A QR code and a 4-letter room code appear.
+1. **Open Reel Party on the TV.** A QR code and a 4-letter room code appear.
 2. **Friends scan it once.** No accounts and no sign-up, just a name.
-3. **Send reels with the Share button.** In Instagram, tap ➤ ▸ Share ▸ HaveYouSeenThis. No copying links.
+3. **Send reels with the Share button.** In Instagram, tap ➤ ▸ Share ▸ Reel Party. No copying links.
 4. **The TV plays them in fair rounds.** Each round has one reel from everyone who has one waiting, in shuffled order.
 
 ## Features
@@ -33,7 +33,7 @@ HaveYouSeenThis puts the reels on the TV and takes turns for you.
 | | |
 |---|---|
 | **Android TV / Google TV** | The big screen. Starts a room on launch, works with the remote, and starts Instagram reels by itself. |
-| **Android phone** | Adds HaveYouSeenThis to the Share menu, scans the TV's QR code, and shows your queue, reactions and skip. |
+| **Android phone** | Adds Reel Party to the Share menu, scans the TV's QR code, and shows your queue, reactions and skip. |
 | **Any browser** | No install needed. A laptop connected to the TV can host, and phones can join from the camera's QR scan. On Android, *Install app* adds it to the Share menu. |
 
 **Download:** the latest Android builds are under [Releases](https://github.com/boyan-g/HaveYouSeenThis/releases/latest).
@@ -51,5 +51,5 @@ Hosting, building and installing: **[docs/SETUP.md](docs/SETUP.md)**.
 
 Early version. Ideas and bug reports are welcome in [Issues](https://github.com/boyan-g/HaveYouSeenThis/issues).
 
-<sub>HaveYouSeenThis plays public posts through each platform's own embedded player. It isn't
+<sub>Reel Party plays public posts through each platform's own embedded player. It isn't
 affiliated with Instagram, TikTok or YouTube.</sub>

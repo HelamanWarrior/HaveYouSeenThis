@@ -32,7 +32,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * The TV app: a full-screen browser for the HaveYouSeenThis website in "TV mode".
+ * The TV app: a full-screen browser for the Reel Party website in "TV mode".
  * It adds what a web page can't do on a TV: autoplay with sound, tapping
  * Instagram's player to start it, and TV-remote buttons.
  */
@@ -68,13 +68,13 @@ public class MainActivity extends Activity {
         box.setPadding(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("HaveYouSeenThis");
+        title.setText("Reel Party");
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 36);
         box.addView(title);
 
         TextView msg = new TextView(this);
-        msg.setText(error != null ? error : "Address of your HaveYouSeenThis website:");
+        msg.setText(error != null ? error : "Address of your Reel Party website:");
         msg.setTextColor(error != null ? Color.parseColor("#ff8fa3") : Color.parseColor("#cfa9b9"));
         msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         msg.setPadding(0, dp(16), 0, dp(12));
@@ -139,7 +139,7 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-        s.setUserAgentString(s.getUserAgentString() + " HaveYouSeenThisTV/1.0");
+        s.setUserAgentString(s.getUserAgentString() +  "ReelPartyTV/1.0");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
@@ -258,7 +258,7 @@ public class MainActivity extends Activity {
             return;
         }
         lastBack = now;
-        Toast.makeText(this, "Press Back again to close HaveYouSeenThis", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Press Back again to close Reel Party", Toast.LENGTH_SHORT).show();
     }
 
     @Override
