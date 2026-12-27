@@ -115,7 +115,10 @@ let S = null;            // host state
 let peer = null;
 const conns = new Map(); // pid -> DataConnection
 let playToken = 0, timer = null, igWin = null, lastAdvance = 0, wakeLock = null;
-let brk = null;           // break between reels: { pid, id, total, left, paused, iv, prev }
+let brk = null;           // break between reels: { pid, id, total, left, paused, iv, prev, rewinds }
+let rewindQueue = [];     // replays of the last-played reel stacked during its break: [{ pid, id }]
+let rewindNext = null;    // the queued reel to play once the rewindQueue runs dry: { pid, id }
+let idleRewind = null;    // idle after a reel with nothing queued: { pid, id } — sender may rewind anytime, until the 3-rewind cap
 let lastEnd = 0;          // when the last reel finished with nothing queued
 
 function freshState(code) {
@@ -162,7 +165,7 @@ function pickNext() {
 // Who plays after the current reel, in order (each person once, with their next reel)
 function upcoming() {
   const rot = rotation(), n = rot.length, out = [];
-  if (brk && !S.now) out.push(brk.pid);           // the break is already showing who's next
+  if (brk && brk.pid && !S.now) out.push(brk.pid);           // the break is already showing who's next
   const anchor = S.now ? S.now.pid : brk ? brk.pid : S.lastPid;
   const from = anchor != null ? rot.indexOf(anchor) : -1;
   for (let k = 1; k <= n; k++) { const pid = rot[(from + k + n) % n]; if (!out.includes(pid) && pendingItem(pid)) out.push(pid); }
@@ -171,6 +174,7 @@ function upcoming() {
 
 function startHost(resume) {
   S = resume || freshState(newCode());
+  idleRewind = null; rewindQueue = []; rewindNext = null;
   if (S.now) { const it = findItem(S.now.pid, S.now.id); if (it) it.status = 'queued'; S.now = null; }
   show('#host');
   const url = BASE + '?join=' + S.code;
@@ -256,6 +260,25 @@ function onHostMsg(conn, d) {
     const e = ['😂', '🔥', '😮', '💀', '❤️'].includes(d.e) ? d.e : null; if (!e) return;
     floaty(e, P.name);
     if (S.now) { const it = findItem(S.now.pid, S.now.id); if (it && S.now.pid !== pid) it.reacts++; saveHost(); }
+  } else if (d.t === 'rewind') {
+    // Only the person who sent the last-played reel: during its break (queued, plays when the
+    // break ends), or anytime while the idle screen is up with nothing queued (plays at once).
+    if (brk && brk.prevPid) {
+      if (brk.prevPid !== pid) return send(pid, { t: 'toast', msg: 'Only ' + S.players[brk.prevPid].name + ' can rewind that reel' });
+      const prevIt = findItem(brk.prevPid, brk.prevId);
+      if (!prevIt) return;
+      if ((prevIt.rewinds || 0) + brk.rewinds >= 3) return send(pid, { t: 'toast', msg: 'That reel has already been rewound 3 times' });
+      brk.rewinds++;
+      send(pid, { t: 'toast', msg: brk.rewinds === 1 ? 'Rewinding…' : 'Rewinding ×' + brk.rewinds });
+      broadcast();
+    } else if (idleRewind) {
+      if (idleRewind.pid !== pid) return send(pid, { t: 'toast', msg: 'Only ' + S.players[idleRewind.pid].name + ' can rewind that reel' });
+      const it = findItem(idleRewind.pid, idleRewind.id);
+      if (!it) return;
+      if ((it.rewinds || 0) >= 3) return send(pid, { t: 'toast', msg: 'That reel has already been rewound 3 times' });
+      const w = idleRewind; idleRewind = null;
+      playRewindEntry({ pid: w.pid, id: w.id });
+    } else return send(pid, { t: 'toast', msg: 'Rewind is only available during the break after a reel, or while the screen is idle with nothing queued' });
   } else if (d.t === 'skip') {
     if (brk) return send(pid, { t: 'toast', msg: 'It’s a break. The host starts the next reel' });
     const mine = S.now && S.now.pid === pid;
@@ -286,6 +309,12 @@ function stateFor(pid, all = allTapes()) {
     t: 'state', code: S.code,
     now: nowIt ? { from: nowP.name, platform: nowIt.platform, mine: S.now.pid === pid } : null,
     brk: brk ? { from: S.players[brk.pid]?.name || '', mine: brk.pid === pid, left: brk.total < 0 || brk.paused ? null : brk.left } : null,
+    // Rewind: only the sender of the last-played reel sees this, and only during its break
+    // or while the screen is idle with nothing queued (until the 3-rewind cap)
+    rewind: brk && brk.prevPid === pid && findItem(brk.prevPid, brk.prevId)
+      ? { left: Math.max(0, 3 - ((findItem(brk.prevPid, brk.prevId).rewinds || 0) + brk.rewinds)), queued: brk.rewinds }
+      : idleRewind && idleRewind.pid === pid && findItem(idleRewind.pid, idleRewind.id)
+        ? { left: Math.max(0, 3 - (findItem(idleRewind.pid, idleRewind.id).rewinds || 0)) } : null,
     pos,
     reactions: S.settings.reactions !== false,
     players: S.order.map(q => ({ name: S.players[q].name, me: q === pid, online: conns.has(q),
@@ -400,19 +429,27 @@ function hint(txt) { const el = $('#hint'); el.classList.toggle('hidden', !txt);
 function advance(reason) {
   lastAdvance = Date.now();
   if (brk) return endBreak();          // Next/skip during a break: start the next reel now
+  if (idleRewind) idleRewind = null; // advancing (e.g. Next, or a new reel) leaves the idle screen
   let prev = null;
   if (S.now) {
     const it = findItem(S.now.pid, S.now.id);
-    if (it) { it.status = 'played'; it.playedAt = Date.now(); prev = { name: S.players[S.now.pid].name, reacts: it.reacts || 0 }; }
+    if (it) { it.status = 'played'; it.playedAt = Date.now(); prev = { pid: S.now.pid, id: S.now.id, name: S.players[S.now.pid].name, reacts: it.reacts || 0 }; }
     S.lastPid = S.now.pid;
   }
   const ghost = S.now ? stopCard() : null; // freeze the reel that just ended, show ■ STOP
   stopPlayback();
+  // Rewound replays go first, back-to-back; the queued reel resumes after them
+  if (rewindQueue.length) { const e = rewindQueue.shift(); if (playRewindEntry(e)) { if (ghost) ghostTo('play'); return; } }
+  if (rewindNext) {
+    const n = rewindNext; rewindNext = null;
+    const it = findItem(n.pid, n.id);
+    if (it && it.status === 'queued') { playItem(n.pid, it); if (ghost) ghostTo('play'); return; }
+  }
+  const gap = S.settings.gapSecs;
   const pid = pickNext();
-  if (!pid) { if (prev) lastEnd = Date.now(); S.now = null; broadcast(); if (ghost) ghostTo('idle'); return; }
+  if (!pid) { if (prev) { lastEnd = Date.now(); startIdleRewind(prev); } S.now = null; broadcast(); if (ghost) ghostTo('idle'); return; }
   const it = pendingItem(pid);
   // A break after each reel (time to talk about it); the next one downloads meanwhile
-  const gap = S.settings.gapSecs;
   if (prev && gap !== 0) { startBreak(pid, it, prev); if (ghost) ghostTo('break'); return; }
   // A reel shared shortly after the queue ran dry still waits out the rest of the break
   const since = (Date.now() - lastEnd) / 1000, win = gap > 0 ? gap : 60;
@@ -498,8 +535,8 @@ function startBreak(pid, it, prev, secs) {
   S.now = null;
   dropFrozen();
   const total = S.settings.gapSecs; // seconds, or -1 = until the host presses Next
-  brk = { pid, id: it.id, total, left: secs ?? total, paused: false, prev, token: ++playToken };
-  prefetchMedia(it);
+  brk = { pid, id: it?.id || null, total, left: secs ?? total, paused: false, prev, prevPid: prev?.pid || null, prevId: prev?.id || null, rewinds: 0, token: ++playToken };
+  if (it) prefetchMedia(it);
   renderBreak(); broadcast();
   brk.iv = setInterval(() => {
     if (!brk) return;
@@ -509,17 +546,44 @@ function startBreak(pid, it, prev, secs) {
     }
     renderBreakTick();
   }, 250);
-  watchReady(brk.token, it);
+  if (it) watchReady(brk.token, it);
 }
 function endBreak() {
   const b = brk; if (!b) return;
   clearInterval(b.iv); brk = null;
   $('#break').classList.add('hidden'); $('#break').classList.remove('late'); clearTimer();
-  // The reel picked for next may have been removed in the meantime
-  let pid = b.pid, it = findItem(b.pid, b.id);
-  if (!it || it.status !== 'queued') { it = pendingItem(b.pid); if (!it) { pid = pickNext(); it = pid && pendingItem(pid); } }
-  if (!it) { S.now = null; broadcast(); return; }
+  // The reel picked for next may have been removed in the meantime (or none was queued,
+  // e.g. this break exists only so the last reel can be rewound)
+  let pid = b.pid, it = b.pid && findItem(b.pid, b.id);
+  if (!it) {
+    if (b.pid) it = pendingItem(b.pid);
+    if (!it) { pid = pickNext(); it = pid && pendingItem(pid); }
+  }
+  // Rewinds stacked during the break override the next reel: replay the last-played reel
+  // that many times back-to-back (no break between replays), then play the queued reel
+  if (b.rewinds > 0 && b.prevPid) {
+    rewindQueue = Array.from({ length: b.rewinds }, () => ({ pid: b.prevPid, id: b.prevId }));
+    rewindNext = it ? { pid, id: it.id } : null;
+    if (playRewindEntry(rewindQueue.shift())) return;
+    rewindNext = null;
+  }
+  if (!it) { S.now = null; lastEnd = Date.now(); broadcast(); return; }
   playItem(pid, it);
+}
+// Replay a rewound reel: count it against the reel's 3-rewind cap, then play it like a fresh turn
+function playRewindEntry(e) {
+  const it = e && findItem(e.pid, e.id);
+  if (!it) return false;
+  it.rewinds = (it.rewinds || 0) + 1; saveHost();
+  playItem(e.pid, it);
+  return true;
+}
+// Idle after a reel with nothing queued: the normal idle screen shows, and the sender's phone
+// gets a plain Rewind button. No time limit — a press replays the reel at once, and after each
+// replay the button comes back (until the reel's 3-rewind cap). A new share clears this.
+function startIdleRewind(prev) {
+  idleRewind = { pid: prev.pid, id: prev.id };
+  broadcast();
 }
 function toggleBreakPause() {
   if (brk.total < 0) return toast('Press Next ▸ to start the next reel');
@@ -527,11 +591,11 @@ function toggleBreakPause() {
   renderBreakTick(); broadcast();
 }
 function renderBreak() {
-  const it = findItem(brk.pid, brk.id);
-  $('#brkFrom').textContent = S.players[brk.pid]?.name || '';
+  const it = brk.pid && findItem(brk.pid, brk.id);
+  $('#brkFrom').textContent = brk.pid ? (S.players[brk.pid]?.name || '') : 'Nothing queued yet';
   $('#brkWhat').textContent = it ? PNAME[it.platform] : '';
   $('#brkPrev').textContent = brk.prev ? 'That was from ' + brk.prev.name + (brk.prev.reacts ? ' · ' + brk.prev.reacts + ' reaction' + (brk.prev.reacts === 1 ? '' : 's') : '') : '';
-  $('#brkReady').textContent = canDirect(it || {}) ? 'Getting it ready…' : '';
+  $('#brkReady').textContent = !brk.pid ? 'Share a reel, or rewind the last one' : canDirect(it || {}) ? 'Getting it ready…' : '';
   $('#brkReady').classList.remove('ok');
   $('#break').classList.remove('hidden');
   renderBreakTick();
@@ -545,6 +609,7 @@ function renderBreakTick() {
     : 'Next ▸ starts it now · Space (OK) holds the countdown';
   setBars(hold ? 0 : 1 - brk.left / brk.total, true);
   $('#brkTag').classList.toggle('blink', !brk.paused);
+  $('#brkRewind').textContent = brk.rewinds ? '↺ Rewind queued ×' + brk.rewinds : '';
   pauseLbl(brk.paused ? 'Resume' : 'Hold');
 }
 function watchReady(token, it) {
@@ -1105,13 +1170,16 @@ function renderPhone() {
   if (st && st.brk) {
     const left = st.brk.left == null ? null : Math.max(0, Math.ceil(st.brk.left - (Date.now() - st._rx) / 1000));
     $('#pNowLbl').textContent = 'Break · talk about that one';
-    $('#pNowFrom').textContent = (st.brk.mine ? 'Your reel is next' : 'Next up: from ' + st.brk.from) + (left != null ? ' in ' + left + 's' : '');
+    $('#pNowFrom').textContent = (st.brk.mine ? 'Your reel is next' : st.brk.from ? 'Next up: from ' + st.brk.from : 'Nothing queued yet') + (left != null ? ' in ' + left + 's' : '');
     if (left) phoneTick = setTimeout(renderPhone, 1000);
   } else if (st && st.now) {
     $('#pNowLbl').textContent = 'On the TV now';
     $('#pNowFrom').textContent = st.now.mine ? 'Your reel! (' + PNAME[st.now.platform] + ')' : 'from ' + st.now.from;
   } else { $('#pNowLbl').textContent = 'On the TV'; $('#pNowFrom').textContent = st ? 'Nothing playing. Add a reel!' : 'Waiting…'; }
   $('#pPos').textContent = st && st.pos ? (st.pos === 1 ? 'Your reel is up next' : 'Your next reel: #' + st.pos + ' in line') : '';
+  // Rewind: always shown next to Skip, greyed out/disabled unless the sender of the last-played
+  // reel can use it right now (during its break, or while the screen is idle with nothing queued)
+  $('#pRewind').disabled = !(st && st.rewind && st.rewind.left > 0);
   // All tapes: everyone's reels (your own still-sending ones first); older TVs only send your own
   const myPi = st && st.players ? st.players.findIndex(p => p.me) : 0;
   const items = [...outbox.map(o => ({ ...o, status: 'sending', mine: true, pi: myPi })),
@@ -1243,6 +1311,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
   $('#sendOverlay').addEventListener('click', e => { if ($('#sendOverlay').classList.contains('done')) hideOverlay(); });
   $('#reacts').addEventListener('click', e => { const b = e.target.closest('button[data-e]'); if (b) psend({ t: 'react', e: b.dataset.e }); });
   $('#pSkip').addEventListener('click', () => psend({ t: 'skip' }));
+  $('#pRewind').addEventListener('click', () => psend({ t: 'rewind' }));
   // "All tapes" stays the way you left it (closed by default)
   $('#tapesBox').open = store.get('tapesOpen', false);
   $('#tapesBox').addEventListener('toggle', () => store.set('tapesOpen', $('#tapesBox').open));

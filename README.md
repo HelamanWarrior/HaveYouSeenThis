@@ -23,6 +23,7 @@ HaveYouSeenThis puts the reels on the TV and takes turns for you.
 - **Instagram Reels, TikTok, YouTube Shorts, Facebook and Pinterest.** Videos play as soon as they come up, and the next one starts on its own.
 - **Reactions.** 😂 🔥 😮 💀 ❤️ from the phones float up on the TV, and the most-reacted reels make the night's leaderboard.
 - **Skip from any phone.** Or keep that to the host, with one switch.
+- **Rewind.** During the break after a reel, its sender can replay it (up to 3 times) before the next reel in the queue plays.
 - **Duplicates caught.** "Already sent by Maria."
 - **No server to run.** Phones talk directly to the TV, and videos stream straight from the platforms.
 - **Picks up where it left off.** Reload the TV and the room, queue and players come back.

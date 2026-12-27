@@ -418,6 +418,10 @@ body.tv #deck{bottom:4vh}
 #pMain{display:grid;gap:18px}
 #pNow b{display:block;font-weight:400;font-size:26px;line-height:1.05;margin:2px 0}
 #pPos{display:block;font-size:18px;opacity:.85}
+/* rewind + skip side by side; rewind stays visible but greyed out/disabled when unavailable */
+.remote-actions{display:flex;gap:10px}
+.remote-actions .key{flex:1 1 0;width:auto;min-width:0}
+.key[disabled]{opacity:.45;filter:grayscale(1);cursor:not-allowed}
 .pads{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
 .pads button{aspect-ratio:1;border:0;border-radius:50%;font-size:clamp(22px,7vw,30px);line-height:1;padding:0;
   background:radial-gradient(circle at 40% 30%,#4d4655,#29242e 70%);box-shadow:0 5px 0 #0c0a0f,0 8px 12px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.15);transition:transform .06s,box-shadow .06s;-webkit-tap-highlight-color:transparent}
@@ -603,7 +607,7 @@ body[data-screen=host] #toast::before{display:none}
         <div class="osd" id="brkNextLbl">Next tape ▸</div>
         <div class="row"><span class="osd" id="brkFrom"></span><span class="osd" id="brkCount"></span></div>
         <div id="brkBar"><i></i></div>
-        <div class="row"><span class="osd"><span id="brkWhat"></span> <span id="brkReady"></span></span><span class="osd" id="brkHelp"></span></div>
+        <div class="row"><span class="osd"><span id="brkWhat"></span> <span id="brkReady"></span></span><span class="osd" id="brkRewind"></span><span class="osd" id="brkHelp"></span></div>
       </div>
     </div>
 
@@ -691,7 +695,10 @@ body[data-screen=host] #toast::before{display:none}
         <small id="shareHint">In Instagram, TikTok or YouTube tap Share, then Copy link, and paste it here.</small>
       </div>
 
-      <button type="button" id="pSkip" class="key wide"><span class="glyph">▶▶</span>Skip this one</button>
+      <div class="remote-actions">
+        <button type="button" id="pRewind" class="key" disabled><span class="glyph">◀◀</span>Rewind</button>
+        <button type="button" id="pSkip" class="key"><span class="glyph">▶▶</span>Skip</button>
+      </div>
 
       <div class="pads" id="reacts">
         <button type="button" data-e="😂" aria-label="Laugh">😂</button>
